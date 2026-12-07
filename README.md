@@ -35,7 +35,13 @@ El progreso se guarda en el móvil y, si activas la nube, también en Upstash Re
 - Tras cambiar archivos, sube `VERSION` en `sw.js` (p. ej. `nihongo-v9`) para que el iPhone coja la versión nueva.
 
 ## Kana
-Cada kana nuevo se presenta (sonido + truco en español) justo antes de preguntarlo. Las rondas mezclan leer (あ→a), reconocer (a→あ) y oír, con opciones que se confunden de verdad (`KANA_CONFUSE` en `data/kana.js`: シ/ツ, ぬ/め…). Acertar tardando más de 4 s cuenta como "Difícil". Cuando te sabes tus filas, la app propone la siguiente. "Leer palabras" solo usa palabras escritas con kana que ya has practicado (`kanaReadable`), y se puede elegir o escribir la lectura.
+**Hiragana** se aprende con una ruta de 16 lecciones pensada para leerlo en 2 días (`KANA_LESSONS` en `data/kana.js`). Las letras van **por familias de formas parecidas** (い り こ に · け は ほ · ま よ も · ぬ め の · れ ね わ…), así aprendes a distinguirlas desde el principio. Cada letra nueva se presenta con su orden de trazos animado, un truco que une forma y sonido (`KANA_MNEMO`), en qué se diferencia de sus parecidas (`KANA_DIFF`) y un cuadro para calcarla. Después, test de la lección: leer (あ→a), reconocer (a→あ), oír y **dibujar de memoria**, con letras de lecciones anteriores mezcladas. Al acabar salen las palabras que ya puedes leer (`HIRAGANA_WORDS`). Las últimas lecciones son reglas: ゛/゜, combinaciones (きゃ) y lectura (っ, vocales largas, は = wa).
+
+**Dibujar**: `js/draw.js` compara tus trazos con los de KanjiVG (`data/strokes.js`): número de trazos, forma, orden y dirección, y exige que tu dibujo se parezca más a esa letra que a cualquier otra con los mismos trazos (れ no pasa por わ; si dibujas い cuando era こ, te lo dice). Si la corrección se equivoca, "Mi dibujo estaba bien". Escribir de memoria tiene su propia memoria FSRS (`kanaDraw`).
+
+Las opciones incorrectas son las letras con las que de verdad se confunde (`KANA_CONFUSE`). Acertar tardando más de 4 s cuenta como "Difícil". **Katakana** sigue por filas: cuando te sabes las tuyas, la app propone la siguiente. "Leer palabras" solo usa palabras escritas con kana que ya has practicado (`kanaReadable`), y se puede elegir o escribir la lectura.
+
+Datos de trazos: [KanjiVG](https://kanjivg.tagaini.net) © Ulrich Apel, licencia [CC BY-SA 3.0](https://creativecommons.org/licenses/by-sa/3.0/).
 
 ## Iconos
 Nada de emojis en la interfaz: `js/icons.js` tiene los iconos de línea (SVG en el propio archivo, basados en Lucide) y el sello hanko (判子) con un kanji para resultados y estados. Cada unidad tiene un kanji como sello (`icon` e `iconRead` en `data/content.js`).
