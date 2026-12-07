@@ -40,3 +40,24 @@ test('todos los kana tienen truco', () => {
     assert.deepEqual(missing, []);
   }
 });
+
+require(path.join(ROOT, 'data/strokes.js'));
+const BASIC = window.KANA_ROWS.filter((r) => !r.extra).flatMap((r) => [...r.kana]).filter((c) => c !== '・');
+
+test('la ruta de hiragana enseña cada kana básico una sola vez, con truco, diferencia y trazos', () => {
+  const taught = window.KANA_LESSONS.filter((L) => !L.rule).flatMap((L) => [...L.kana]);
+  assert.deepEqual([...taught].sort(), [...BASIC].sort());
+  for (const ch of taught) {
+    assert.ok(window.KANA_MNEMO.h[ch], `truco de ${ch}`);
+    assert.ok(window.KANA_DIFF[ch], `diferencia de ${ch}`);
+    assert.ok(window.KANA_STROKES[ch], `trazos de ${ch}`);
+  }
+  const ids = window.KANA_LESSONS.map((L) => L.id);
+  assert.equal(new Set(ids).size, ids.length);
+  for (const L of window.KANA_LESSONS) if (L.rule) assert.ok(window.KANA_RULES[L.rule], L.id);
+});
+
+test('palabras en hiragana: el romaji coincide con el kana (は final = wa)', () => {
+  const bad = window.HIRAGANA_WORDS.filter(([jp, r]) => norm(toKana(r)) !== norm(jp) && norm(toKana(r.replace(/wa$/, 'ha'))) !== norm(jp)).map(([jp, r]) => `${jp} ≠ ${r}`);
+  assert.deepEqual(bad, []);
+});

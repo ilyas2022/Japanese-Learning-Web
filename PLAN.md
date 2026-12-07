@@ -72,6 +72,14 @@ Leyenda: [x] hecho · [ ] pendiente · (🔬) basado en evidencia
 - [x] Trucos en español (fuera los que dependían del inglés: key, toe, nun, axe…)
 - [x] Sin emojis: iconos SVG de línea, kanji como sello de cada unidad (挨, 食, 駅…), hanko para resultados (優 良 練 完 済 始) y confeti de pétalos
 
+## Fase 2e · Hiragana en 2 días ✅
+- [x] Ruta de 16 lecciones por familias de formas parecidas (Día 1: 7 lecciones, Día 2: 6 + ゛/゜, combinaciones y lectura)
+- [x] Trucos nuevos que unen forma y sonido para las 46 letras, y "No la confundas" con sus parecidas
+- [x] Orden de trazos animado (KanjiVG) y cuadro para calcar en cada letra nueva
+- [x] Dibujar de memoria con corrección automática (trazos, forma, orden, dirección, "eso parece otra letra") y memoria FSRS propia
+- [x] ~170 palabras en hiragana desbloqueadas lección a lección
+- [ ] Lo mismo para katakana (familias: シ/ツ, ソ/ン, ク/ケ/タ…)
+
 ## Fase 2d · Hoy navegable ✅
 - [x] Pestañas Repaso / Nuevas / Test que se pueden pulsar; cada una guarda su avance (salir con ✕ no lo pierde)
 - [x] El test se puede hacer antes de ver todas las nuevas; tras el reto, Test es una ronda de práctica (no vuelve a añadir las frases)

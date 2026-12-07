@@ -11,6 +11,8 @@
     daily: null,      // { day, ids:[], step:'review'|'learn'|'quiz'|'done' }
     streak: { count: 0, last: null, best: 0 },
     kana: {},         // 'h:あ' -> { c, w, s }
+    kanaDraw: {},     // 'h:あ' -> { c, w, f }: memoria FSRS de escribirlo de memoria
+    kanaLess: [],     // lecciones de hiragana terminadas ('h1'…)
     log: {},          // day -> { learned, reviews, ok, fail }
     nums: {},         // tema de números -> { h: últimos 20 aciertos (1/0) }
     dayOffset: 0,     // solo para pruebas

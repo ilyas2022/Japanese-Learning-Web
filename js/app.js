@@ -941,29 +941,69 @@
   }
 
   // ---------- KANA ----------
-  // Método: 1) cada kana nuevo se presenta (sonido + truco) justo antes de preguntarlo; 2) rondas de 10 mezclando
-  // leer (あ→a), reconocer (a→あ) y oír (audio→あ); 3) las opciones incorrectas son los kana con los que de verdad se
-  // confunde (シ/ツ, ぬ/め…); 4) la nota FSRS tiene en cuenta la rapidez (leer kana tiene que ser automático);
-  // 5) cuando dominas tus filas, te propone la siguiente; 6) "Leer palabras" solo usa palabras con kana que ya conoces.
+  // Hiragana: ruta de 16 lecciones por familias de letras que se parecen (KANA_LESSONS en data/kana.js). Cada lección
+  // 1) presenta cada letra con su orden de trazos (KanjiVG), un truco que une forma y sonido y en qué se diferencia de
+  // sus parecidas, y te deja calcarla; 2) test: leer (あ→a), reconocer (a→あ), oír y dibujar de memoria (js/draw.js
+  // corrige el dibujo), con letras de lecciones anteriores mezcladas; 3) al acabar, palabras que ya puedes leer.
+  // Las opciones incorrectas son las letras con las que de verdad se confunde (KANA_CONFUSE). Katakana va por filas.
+  // Memoria FSRS por kana para reconocerlo (S().kana) y otra para escribirlo (S().kanaDraw).
   const KANA_DONE_S = 7;     // dominado: lo recuerdas a más de una semana vista
   const KANA_KNOWN_S = 2;    // aprendido: ya aguanta un par de días (para proponer la fila siguiente)
   const KANA_ROUND = 10;
   const KANA_SLOW_MS = 4000; // acertar tardando más = "Difícil"
-  const KANA_MODES = [['mix', 'Mixto'], ['k2r', 'あ → a'], ['r2k', 'a → あ'], ...(canSpeak ? [['oir', 'Oír']] : [])];
-  const kanaUI = { script: 'h', tab: 'tabla', mode: 'mix', readMode: 'elegir', run: null, detail: null };
+  const canDraw = (k) => !!(k && window.KANA_STROKES && KANA_STROKES[k.ch]);
+  const kanaModes = (sc) => [['mix', 'Mixto'], ['k2r', 'あ → a'], ['r2k', 'a → あ'], ...(canSpeak ? [['oir', 'Oír']] : []), ...(sc === 'h' ? [['draw', 'Dibujar']] : [])];
+  const kanaUI = { script: 'h', tab: 'ruta', mode: 'mix', readMode: 'elegir', run: null, detail: null };
   function kanaStat(key) { return S().kana[key] || { c: 0, w: 0, s: 0 }; }
   const kanaMem = (key) => (S().kana[key] || {}).f || null;
   const kanaDone = (key) => { const f = kanaMem(key); return !!(f && f.s >= KANA_DONE_S); };
   const kanaKnown = (key) => { const f = kanaMem(key); return !!(f && f.s >= KANA_KNOWN_S); };
+  const drawMem = (key) => ((S().kanaDraw || {})[key] || {}).f || null;
   const kanaDueList = (sc) => allKana(sc).filter((k) => { const f = kanaMem(k.key); return f && f.due <= Store.today(); });
   const kanaMnemo = (sc, ch) => KANA_MNEMO[sc][ch] || (ch.length > 1 ? 'Combinación: la pequeña ゃ/ゅ/ょ se pega a la anterior y suenan como una sola sílaba.' : 'Es su kana "base" con ゛ (sonido sonoro: k→g, s→z, t→d, h→b) o con ゜ (h→p).');
+  const kanaDiff = (sc, ch) => (sc === 'h' && KANA_DIFF[ch]) || '';
   function kanaClass(key) {
     const k = S().kana[key]; if (!k) return '';
     return kanaDone(key) ? 'm-done' : k.c + k.w > 0 ? 'm-learn' : '';
   }
+
+  // --- lecciones de hiragana
+  const lessonsDone = () => (S().kanaLess = S().kanaLess || []);
+  const lessonById = (id) => KANA_LESSONS.find((L) => L.id === id);
+  const lessonNum = (L) => KANA_LESSONS.indexOf(L) + 1;
+  function lessonKana(L) {
+    const all = allKana('h');
+    if (L.combos) return all.filter((k) => k.row.startsWith('c-'));
+    return L.kana ? [...L.kana].map((ch) => all.find((k) => k.ch === ch)).filter(Boolean) : [];
+  }
+  function lessonState(L) {
+    const ks = lessonKana(L);
+    if (!lessonsDone().includes(L.id)) return ks.some((k) => S().kana[k.key]) ? 'started' : 'new';
+    return ks.length && ks.every((k) => kanaDone(k.key)) ? 'master' : 'done';
+  }
+  const nextLesson = () => KANA_LESSONS.find((L) => !lessonsDone().includes(L.id)) || null;
+  const lessonPreview = (L) => (L.rule === 'read' ? 'っ ー は' : L.rule === 'dakuten' ? 'が ざ だ ば ぱ' : L.combos ? 'きゃ しゅ ちょ' : [...L.kana].join(' '));
+  const practiceLessons = () => KANA_LESSONS.filter((L) => lessonKana(L).length);
+
+  // Qué practicas: en hiragana, lecciones; en katakana, filas
   function selectedRows() {
-    S().kanaSel = S().kanaSel || { h: ['a'], k: ['a'] };
-    return S().kanaSel[kanaUI.script];
+    const sc = kanaUI.script;
+    S().kanaSel = S().kanaSel || { h: [], k: ['a'] };
+    let sel = S().kanaSel[sc] || (S().kanaSel[sc] = sc === 'k' ? ['a'] : []);
+    if (sc === 'h') {
+      const ids = practiceLessons().map((L) => L.id);
+      if (sel.some((id) => !ids.includes(id))) { // antes se elegían filas: pasa a las lecciones de los kana ya practicados
+        sel = S().kanaSel.h = practiceLessons().filter((L) => lessonKana(L).some((k) => S().kana[k.key])).map((L) => L.id);
+      }
+      if (!sel.length) sel.push(...(practiceLessons().filter((L) => lessonsDone().includes(L.id)).map((L) => L.id)), ...(lessonsDone().length ? [] : ['h1']));
+    }
+    return sel;
+  }
+  function practicePool(sc) {
+    const sel = selectedRows();
+    if (sc === 'k') return allKana('k').filter((k) => sel.includes(k.row));
+    const keys = new Set(practiceLessons().filter((L) => sel.includes(L.id)).flatMap(lessonKana).map((k) => k.key));
+    return allKana('h').filter((k) => keys.has(k.key));
   }
   const ALL_ROWS = () => [...KANA_ROWS, ...KANA_COMBOS];
   const rowLabel = (sc, row) => (sc === 'k' ? toKatakana(row.kana[0]) : row.kana[0]);
@@ -971,10 +1011,10 @@
     const ks = allKana(sc).filter((k) => k.row === rowId);
     return ks.length ? ks.filter((k) => test(k.key)).length / ks.length : 0;
   }
-  // Fila recomendada: cuando ya te sabes (≥ 80 %) todas las elegidas, la siguiente en orden
+  // Katakana: cuando ya te sabes (≥ 80 %) todas las filas elegidas, propone la siguiente en orden
   function nextRow(sc) {
     const sel = selectedRows();
-    if (!sel.every((id) => rowShare(sc, id, kanaKnown) >= 0.8)) return null;
+    if (sc !== 'k' || !sel.every((id) => rowShare(sc, id, kanaKnown) >= 0.8)) return null;
     return ALL_ROWS().find((r) => !sel.includes(r.id)) || null;
   }
 
@@ -983,10 +1023,12 @@
     const r = kanaUI.run;
     if (r && (r.intro.length || r.queue.length)) {
       const x = kanaQHTML(r, sc);
-      paint(focusHTML({ done: r.passed, total: r.total, label: x.label, body: x.body, foot: x.foot }), true);
+      paint(focusHTML({ done: r.passed + (r.introTotal - r.intro.length), total: r.total + r.introTotal, label: x.label, body: x.body, foot: x.foot }), true);
       bindKanaQ(r, sc);
       return;
     }
+    const TABS = sc === 'h' ? [['ruta', 'Aprender'], ['practica', 'Practicar'], ['tabla', 'Tabla'], ['leer', 'Leer']] : [['tabla', 'Tabla'], ['practica', 'Practicar'], ['leer', 'Leer palabras']];
+    if (!TABS.some(([id]) => id === kanaUI.tab)) kanaUI.tab = TABS[0][0];
     const all = allKana(sc);
     const mastered = all.filter((k) => kanaDone(k.key)).length;
     const tabs = `
@@ -994,22 +1036,93 @@
         <button class="${sc === 'h' ? 'on' : ''}" data-script="h">ひらがな Hiragana</button>
         <button class="${sc === 'k' ? 'on' : ''}" data-script="k">カタカナ Katakana</button>
       </div>
-      <div class="tabs">
-        ${[['tabla', 'Tabla'], ['practica', 'Practicar'], ['leer', 'Leer palabras']].map(([id, l]) =>
-          `<button class="${kanaUI.tab === id ? 'on' : ''}" data-ktab="${id}">${l}</button>`).join('')}
-      </div>`;
-    let body = '';
-    if (kanaUI.tab === 'tabla') body = kanaTable(sc);
-    else if (kanaUI.tab === 'practica') body = kanaPractice(sc);
-    else body = kanaReadMenu(sc);
-
+      <div class="tabs">${TABS.map(([id, l]) => `<button class="${kanaUI.tab === id ? 'on' : ''}" data-ktab="${id}">${l}</button>`).join('')}</div>`;
+    const body = { ruta: kanaRoute, tabla: kanaTable, practica: kanaPractice, leer: kanaReadMenu }[kanaUI.tab](sc);
+    const sub = sc === 'h' ? `${lessonsDone().length}/${KANA_LESSONS.length} lecciones · ${mastered}/${all.length} dominados` : `${mastered}/${all.length} dominados`;
     paint(`
-      ${header('かな <span class="h-es">Kana</span>', `${mastered}/${all.length} dominados`, `<div class="ring" style="--p:${(mastered / all.length) * 100}"><span>${Math.round((mastered / all.length) * 100)}%</span></div>`)}
+      ${header('かな <span class="h-es">Kana</span>', sub, `<div class="ring" style="--p:${(mastered / all.length) * 100}"><span>${Math.round((mastered / all.length) * 100)}%</span></div>`)}
       ${tabs}${body}`);
 
     view.querySelectorAll('[data-script]').forEach((b) => b.addEventListener('click', () => { kanaUI.script = b.dataset.script; kanaUI.run = null; kanaUI.detail = null; renderKana(); }));
     view.querySelectorAll('[data-ktab]').forEach((b) => b.addEventListener('click', () => { kanaUI.tab = b.dataset.ktab; kanaUI.run = null; renderKana(); }));
     bindKana();
+  }
+
+  // --- Aprender: la ruta de lecciones con el plan de dos días
+  function kanaRoute() {
+    const r = kanaUI.run;
+    const done = lessonsDone(), nx = nextLesson(), due = kanaDueList('h');
+    const row = (L) => {
+      const st = lessonState(L);
+      return `<button class="lesson ls-${st} ${nx && nx.id === L.id ? 'next' : ''}" data-lesson="${L.id}">
+        <span class="ls-n">${st === 'done' || st === 'master' ? ic('check') : lessonNum(L)}</span>
+        <span class="ls-body"><span class="ls-kana" lang="ja">${lessonPreview(L)}</span><span class="ls-title">${esc(L.title)}</span></span>
+        <span class="ls-st">${{ new: '', started: 'A medias', done: 'Hecha', master: 'Dominada' }[st]}</span>
+      </button>`;
+    };
+    const day = (d) => `<div class="kgrid-label">Día ${d}</div><div class="lessons">${KANA_LESSONS.filter((L) => L.day === d).map(row).join('')}</div>`;
+    return `
+      ${r && r.lesson && !r.queue.length && !r.intro.length ? lessonEnd(r) : ''}
+      <div class="card plan">
+        <div class="plan-top"><b>Objetivo: leer hiragana en 2 días</b><span>${done.length}/${KANA_LESSONS.length}</span></div>
+        <div class="quiz-progress"><div style="width:${(done.length / KANA_LESSONS.length) * 100}%"></div></div>
+        <p class="muted small">${nx ? esc(KANA_PLAN[nx.day]) : 'Ruta completada: ya lees hiragana. Repasa los pendientes cada día y lee palabras para ganar velocidad.'}</p>
+        ${due.length ? `<button class="btn ghost wide" data-act="kdue">${ic('repeat')} Antes, repasa ${due.length} pendiente${due.length > 1 ? 's' : ''}</button>` : ''}
+        ${nx ? `<button class="btn primary wide" data-lesson="${nx.id}">Lección ${lessonNum(nx)}: ${esc(nx.title)} →</button>` : '<button class="btn primary wide" data-ktab="leer">Leer palabras</button>'}
+      </div>
+      <p class="muted small">Las letras van por familias de formas parecidas: aprendes a distinguirlas desde el principio en vez de confundirlas después.</p>
+      ${day(1)}${day(2)}`;
+  }
+  const wordRow = (w) => `<div class="mini-row">${sayBtn(w.jp, 'say-sm')}<div class="mini-jp" lang="ja">${esc(w.jp)}<small class="romaji">${esc(w.r)}</small></div><div class="mini-es">${esc(w.es)}</div></div>`;
+  const missedKana = (r) => (r.missed.length ? `<div class="kmissed">${r.missed.map((m) => `<span lang="ja">${esc(m)}</span>`).join('')}</div>` : '');
+  function lessonEnd(r) {
+    const L = lessonById(r.lesson); const nx = nextLesson();
+    const set = new Set(lessonKana(L).map((k) => k.ch));
+    const words = L.rule === 'read' ? [] : shuffle(readPool('h').filter((w) => [...w.jp].some((c) => set.has(c)))).slice(0, 6);
+    const btns = `${nx ? `<button class="btn primary" data-lesson="${nx.id}">Lección ${lessonNum(nx)}: ${esc(nx.title)} →</button>` : '<button class="btn primary" data-ktab="leer">Leer palabras</button>'}
+      <button class="btn ghost" data-lesson="${L.id}">Repetir la lección</button>`;
+    return endHTML(r, `Lección ${lessonNum(L)} · ${esc(L.title)}`, btns, missedKana(r)) +
+      (words.length ? `<h3 class="section-title">Ya puedes leer</h3><div class="mini-list">${words.map(wordRow).join('')}</div>` : '');
+  }
+  // Test de la lección: cada letra nueva se lee, se reconoce (o se oye) y se dibuja, y salen algunas de lecciones anteriores
+  function startLesson(id) {
+    const L = lessonById(id);
+    const ks = lessonKana(L);
+    let intro, queue;
+    if (L.rule) {
+      intro = KANA_RULES[L.rule].map((card) => ({ rule: card }));
+      if (L.rule === 'read') {
+        const pool = readPool('h', true);
+        // palabras con っ (consonante doble), vocal larga o は que se lee wa
+        const tricky = shuffle(pool.filter((w) => /([kstpc])\1|aa|ii|uu|ee|oo|ou|ei|wa$/.test(w.r)));
+        const ws = [...tricky, ...shuffle(pool.filter((w) => !tricky.includes(w)))].slice(0, KANA_ROUND);
+        queue = ws.map((w) => ({ w, type: 'elegir', opts: wordOptions(w, pool), ans: null, wr: {} }));
+      } else {
+        const pick = shuffle(ks).slice(0, 12);
+        const drawn = L.combos ? [] : pick.filter(canDraw).slice(0, 3);
+        queue = [...pick.map((k, i) => kanaQ(k, ks, 'h', i % 2 ? 'r2k' : 'k2r')), ...drawn.map((k) => kanaQ(k, ks, 'h', 'draw'))];
+      }
+    } else {
+      intro = ks;
+      const before = KANA_LESSONS.slice(0, lessonNum(L) - 1).filter((x) => x.kana && !x.rule).flatMap(lessonKana);
+      const old = shuffle(before).slice(0, Math.min(4, before.length));
+      const pool = [...ks, ...before];
+      const hear = (k) => (canSpeak && Math.random() < 0.5 ? 'oir' : 'r2k');
+      queue = [
+        ...shuffle(ks).map((k) => kanaQ(k, pool, 'h', 'k2r')),
+        ...shuffle([...ks.map((k) => kanaQ(k, pool, 'h', hear(k))), ...old.map((k) => kanaQ(k, pool, 'h', Math.random() < 0.5 ? 'k2r' : 'r2k'))]),
+        ...shuffle(ks).map((k) => kanaQ(k, pool, 'h', 'r2k')),
+        ...shuffle(ks.filter(canDraw)).map((k) => kanaQ(k, pool, 'h', 'draw')),
+      ];
+    }
+    kanaUI.run = { lesson: L.id, read: false, queue, pool: ks, intro, introTotal: intro.length, total: queue.length, passed: 0, firstOk: 0, missed: [] };
+  }
+  function finishLesson(r) {
+    const done = lessonsDone();
+    if (!done.includes(r.lesson)) done.push(r.lesson);
+    const L = lessonById(r.lesson);
+    if (lessonKana(L).length) { const sel = selectedRows(); if (!sel.includes(L.id)) sel.push(L.id); }
+    Store.save();
   }
 
   function kanaTable(sc) {
@@ -1024,22 +1137,23 @@
     }).join('');
     const det = kanaUI.detail;
     const st = det ? kanaStat(sc + ':' + det.ch) : null;
+    const dk = det && kanaOf(sc, det.ch);
     return `
-      ${!Object.keys(S().kana).length ? `
+      ${sc === 'k' && !Object.keys(S().kana).some((k) => k.startsWith('k:')) ? `
         <div class="tip">
-          <b>¿Por dónde empiezo?</b><br>
-          1. Empieza por <b>hiragana</b> (se usa en todo). 2. Ve a <b>Practicar</b>: cada kana nuevo se te presenta con su sonido y un truco antes de preguntártelo. 3. Cuando te sepas la fila, la app te propone la siguiente.<br>
-          Con 10-15 min al día lo tienes en 2-3 semanas. Después, katakana (palabras extranjeras como コーヒー = café).
+          <b>Katakana</b>: se usa para palabras extranjeras (コーヒー = café). Ve a <b>Practicar</b>: cada kana nuevo se te presenta con su sonido y un truco antes de preguntártelo; cuando te sepas la fila, la app te propone la siguiente.
         </div>` : ''}
       ${det ? `
         <div class="card kdetail">
-          <div class="kd-char" lang="ja">${esc(det.ch)}</div>
+          ${canDraw(dk) ? `<button class="kd-svg" data-act="kreplay" aria-label="Ver otra vez cómo se escribe">${Draw.svg(det.ch, { anim: true, nums: true })}</button>` : `<div class="kd-char" lang="ja">${esc(det.ch)}</div>`}
           <div class="kd-info">
-            <div class="kd-r">${esc(det.r)} ${sayBtn(det.ch, 'say-sm')}</div>
+            <div class="kd-r"><span lang="ja">${esc(det.ch)}</span> ${esc(det.r)} ${sayBtn(det.ch, 'say-sm')}</div>
             <p>${esc(kanaMnemo(sc, det.ch))}</p>
+            ${kanaDiff(sc, det.ch) ? `<p class="kd-diff"><b>No la confundas:</b> ${esc(kanaDiff(sc, det.ch))}</p>` : ''}
             ${st.c + st.w ? `<small class="muted">${st.c} aciertos · ${st.w} fallos</small>` : ''}
+            ${canDraw(dk) ? `<button class="btn ghost" data-act="kdraw1">${ic('pencil')} Dibújala</button>` : ''}
           </div>
-        </div>` : '<p class="muted small center">Toca una letra para oírla y ver el truco para recordarla.</p>'}
+        </div>` : '<p class="muted small center">Toca una letra para oírla, ver cómo se escribe y el truco para recordarla.</p>'}
       <div class="kgrid">
         <div class="kgrid-label">Básicos</div>${rows(KANA_ROWS.filter((r) => !r.extra))}
         <div class="kgrid-label">Con ゛ y ゜ (dakuten)</div>${rows(KANA_ROWS.filter((r) => r.extra))}
@@ -1047,68 +1161,79 @@
       </div>
       <div class="legend"><span class="m-learn"></span> practicando <span class="m-done"></span> dominado (lo recuerdas a más de una semana vista)</div>`;
   }
+  const kanaOf = (sc, ch) => allKana(sc).find((k) => k.ch === ch);
 
-  const kanaEnd = (r, btn) => endHTML(r, '', btn, r.missed.length ? `<div class="kmissed">${r.missed.map((m) => `<span lang="ja">${esc(m)}</span>`).join('')}</div>` : '');
   function kanaPractice(sc) {
     const sel = selectedRows();
     const dueList = kanaDueList(sc);
-    const pool = allKana(sc).filter((k) => sel.includes(k.row));
-    const chips = ALL_ROWS().map((row) => {
-      const p = rowShare(sc, row.id, kanaDone);
-      return `<button class="rchip ${sel.includes(row.id) ? 'on' : ''} ${p === 1 ? 'full' : ''}" data-row="${row.id}" style="--p:${p * 100}%"><span lang="ja">${rowLabel(sc, row)}</span></button>`;
-    }).join('');
+    const pool = practicePool(sc);
+    const chips = sc === 'h'
+      ? practiceLessons().map((L) => {
+        const p = lessonKana(L).filter((k) => kanaDone(k.key)).length / lessonKana(L).length;
+        return `<button class="rchip lchip ${sel.includes(L.id) ? 'on' : ''} ${p === 1 ? 'full' : ''}" data-row="${L.id}" style="--p:${p * 100}%"><span lang="ja">${lessonPreview(L).replace(/ /g, '')}</span></button>`;
+      }).join('')
+      : ALL_ROWS().map((row) => {
+        const p = rowShare(sc, row.id, kanaDone);
+        return `<button class="rchip ${sel.includes(row.id) ? 'on' : ''} ${p === 1 ? 'full' : ''}" data-row="${row.id}" style="--p:${p * 100}%"><span lang="ja">${rowLabel(sc, row)}</span></button>`;
+      }).join('');
     const nr = nextRow(sc);
     const r = kanaUI.run;
+    const ended = r && !r.queue.length && !r.read && !r.lesson;
     const fresh = pool.filter((k) => !S().kana[k.key]).length;
+    if (!kanaModes(sc).some(([k]) => k === kanaUI.mode)) kanaUI.mode = 'mix';
     return `
-      ${r && !r.queue.length && !r.read ? kanaEnd(r, '<button class="btn primary" data-act="kagain">Otra ronda</button>') : ''}
+      ${ended ? kanaEnd(r, '<button class="btn primary" data-act="kagain">Otra ronda</button>') : ''}
       ${dueList.length ? `<button class="btn primary wide" data-act="kdue">${ic('repeat')} Repasar ${dueList.length} pendiente${dueList.length > 1 ? 's' : ''}</button>` : ''}
       ${nr ? `<div class="card next-row">
         <div><b>Ya te sabes tus filas.</b><p class="muted small">Siguiente: <span lang="ja" class="nr-kana">${(Array.isArray(nr.kana) ? nr.kana : [...nr.kana]).filter((c) => c !== '・').map((c) => (sc === 'k' ? toKatakana(c) : c)).join(' ')}</span></p></div>
         <button class="btn primary" data-addrow="${nr.id}">${ic('plus')} Añadir</button>
       </div>` : ''}
-      <p class="muted small">Filas que practicas${fresh ? ` · <b>${fresh}</b> kana nuevos se te presentarán antes de preguntarlos` : ''}:</p>
+      <p class="muted small">${sc === 'h' ? 'Lecciones' : 'Filas'} que practicas${fresh ? ` · <b>${fresh}</b> kana nuevos se te presentarán antes de preguntarlos` : ''}:</p>
       <div class="rchips">${chips}</div>
-      <div class="start-bar ${r && !r.queue.length && !r.read ? 'static' : ''}">
-        <div class="seg wide">${KANA_MODES.map(([k, l]) => `<button class="${kanaUI.mode === k ? 'on' : ''}" data-kmode="${k}">${k === 'oir' ? ic('headphones') + ' ' : ''}${sc === 'k' ? l.replace('あ', 'ア') : l}</button>`).join('')}</div>
+      <div class="start-bar ${ended ? 'static' : ''}">
+        <div class="seg wide">${kanaModes(sc).map(([k, l]) => `<button class="${kanaUI.mode === k ? 'on' : ''}" data-kmode="${k}">${k === 'oir' ? ic('headphones') + ' ' : k === 'draw' ? ic('pencil') + ' ' : ''}${sc === 'k' ? l.replace('あ', 'ア') : l}</button>`).join('')}</div>
         <button class="btn primary wide" data-act="kstart" ${pool.length ? '' : 'disabled'}>Empezar (${KANA_ROUND})</button>
       </div>`;
   }
+  const kanaEnd = (r, btn) => endHTML(r, '', btn, missedKana(r));
   // Ronda: los nuevos y los que se te están olvidando salen más; en filas pequeñas se repiten sin seguir
-  function kanaWeight(k) {
-    const f = kanaMem(k.key); const t = Store.today();
+  function kanaWeight(k, mem = kanaMem) {
+    const f = mem(k.key); const t = Store.today();
     return !f ? 4 : 1 + Math.round((1 - FSRS.retrievability(t - f.last, f.s)) * 8) + (f.due <= t ? 3 : 0);
   }
-  function kanaRound(pool) {
+  function kanaRound(pool, mem) {
     if (pool.length >= KANA_ROUND) {
-      return pool.map((k) => ({ k, w: Math.random() * kanaWeight(k) })).sort((a, b) => b.w - a.w).slice(0, KANA_ROUND).map((x) => x.k);
+      return pool.map((k) => ({ k, w: Math.random() * kanaWeight(k, mem) })).sort((a, b) => b.w - a.w).slice(0, KANA_ROUND).map((x) => x.k);
     }
     const deck = Quiz.makeDeck(pool, { key: (k) => k.key });
     return Array.from({ length: KANA_ROUND }, () => deck.next());
   }
-  // Tipo de pregunta: los nuevos se leen (あ→a); los ya vistos, mezclados con reconocer y oír
-  function kanaType(k) {
-    if (kanaUI.mode !== 'mix') return kanaUI.mode;
+  // Tipo de pregunta: los nuevos se leen (あ→a); los ya vistos, mezclados con reconocer, oír y (hiragana) dibujar
+  function kanaType(k, sc) {
+    if (kanaUI.mode !== 'mix') return kanaUI.mode === 'draw' && !canDraw(k) ? 'r2k' : kanaUI.mode;
     if (!kanaMem(k.key)) return 'k2r';
     const r = Math.random();
-    return r < 0.4 ? 'k2r' : r < 0.7 || !canSpeak ? 'r2k' : 'oir';
+    if (sc === 'h' && canDraw(k) && r < 0.15) return 'draw';
+    return r < 0.45 ? 'k2r' : r < 0.75 || !canSpeak ? 'r2k' : 'oir';
   }
   // Opciones: primero los kana con los que se confunde (si ya los has visto o están en la ronda), luego el resto
   function kanaOptions(k, pool, sc) {
     const all = allKana(sc);
     const ok = (x) => x && x.key !== k.key && x.r !== k.r;
-    const conf = shuffle(kanaConfusables(k.ch, sc).map((ch) => all.find((x) => x.ch === ch)).filter((x) => ok(x) && (pool.includes(x) || S().kana[x.key])));
+    const conf = shuffle(kanaConfusables(k.ch, sc).map((ch) => all.find((x) => x.ch === ch)).filter((x) => ok(x) && (pool.includes(x) || pool.some((p) => p.key === x.key) || S().kana[x.key])));
     const rest = shuffle((pool.length >= 4 ? pool : all).filter(ok));
     const out = [];
     [...conf, ...rest].forEach((x) => { if (out.length < 3 && !out.some((u) => u.r === x.r)) out.push(x); });
     return shuffle([k, ...out]);
   }
-  const kanaQ = (k, pool, sc) => ({ k, type: kanaType(k), opts: kanaOptions(k, pool, sc), ans: null });
-  function startKana(sc, list) {
-    const pool = list || allKana(sc).filter((k) => selectedRows().includes(k.row));
-    const ks = list ? shuffle(list).slice(0, 20) : kanaRound(pool);
+  const kanaQ = (k, pool, sc, type) => ({ k, type: type || kanaType(k, sc), opts: kanaOptions(k, pool, sc), ans: null, strokes: [] });
+  function startKana(sc, list, type) {
+    const draw = (type || kanaUI.mode) === 'draw';
+    const pool = list || practicePool(sc);
+    const src = draw ? pool.filter(canDraw) : pool;
+    const ks = list ? shuffle(src).slice(0, 20) : kanaRound(src, draw ? drawMem : kanaMem);
     const intro = [...new Map(ks.filter((k) => !S().kana[k.key]).map((k) => [k.key, k])).values()].slice(0, 5);
-    kanaUI.run = { queue: ks.map((k) => kanaQ(k, pool, sc)), pool, intro, introTotal: intro.length, total: ks.length, passed: 0, firstOk: 0, missed: [] };
+    kanaUI.run = { queue: ks.map((k) => kanaQ(k, pool, sc, type)), pool, intro, introTotal: intro.length, total: ks.length, passed: 0, firstOk: 0, missed: [] };
   }
 
   // --- leer palabras (solo las que puedes leer con los kana que ya has practicado)
@@ -1119,8 +1244,9 @@
   function readPool(sc, all = false) {
     const words = sc === 'k'
       ? KATAKANA_WORDS.map(([jp, r, es, note]) => ({ jp, r, es, note: note || '' }))
-      : [...new Map(ITEMS_LIST.filter((v) => isHira(v.kana) && [...v.kana].length >= 2 && [...v.kana].length <= 9 && unitVisible(UNIT[v.unit]))
-        .map((v) => [v.kana, { jp: v.kana, r: v.romaji, es: v.es, note: '' }])).values()];
+      : [...new Map([...HIRAGANA_WORDS.map(([jp, r, es, note]) => ({ jp, r, es, note: note || '' })),
+        ...ITEMS_LIST.filter((v) => isHira(v.kana) && [...v.kana].length >= 2 && [...v.kana].length <= 9 && unitVisible(UNIT[v.unit]))
+          .map((v) => ({ jp: v.kana, r: v.romaji, es: v.es, note: '' }))].reverse().map((w) => [w.jp, w])).values()];
     if (all) return words;
     const known = knownKanaSet(sc);
     return words.filter((w) => kanaReadable(w.jp, known));
@@ -1135,7 +1261,7 @@
   function startRead(sc) {
     const pool = readPool(sc);
     const ws = Quiz.makeDeck(pool, { key: (w) => w.r }).take(KANA_ROUND);
-    kanaUI.run = { read: true, intro: [], queue: ws.map((w) => ({ w, type: kanaUI.readMode, opts: wordOptions(w, pool), ans: null, wr: {} })), total: ws.length, passed: 0, firstOk: 0, missed: [] };
+    kanaUI.run = { read: true, intro: [], introTotal: 0, queue: ws.map((w) => ({ w, type: kanaUI.readMode, opts: wordOptions(w, pool), ans: null, wr: {} })), total: ws.length, passed: 0, firstOk: 0, missed: [] };
   }
   function kanaReadMenu(sc) {
     const r = kanaUI.run;
@@ -1145,35 +1271,62 @@
       <div class="card center">
         ${stamp('読')}
         <h2>Leer palabras</h2>
-        <p class="muted">${sc === 'h' ? 'Palabras y frases de tu curso escritas en hiragana.' : 'Préstamos que vas a ver a diario en Japón. ー alarga la vocal y ッ dobla la consonante.'}</p>
+        <p class="muted">${sc === 'h' ? 'Palabras útiles y frases de tu curso escritas en hiragana.' : 'Préstamos que vas a ver a diario en Japón. ー alarga la vocal y ッ dobla la consonante.'}</p>
         <p class="small"><b>${can}</b> de ${total} palabras se pueden leer con los kana que ya has practicado.</p>
         ${can >= READ_MIN ? `
           <div class="seg wide small-seg">${[['elegir', 'Elegir'], ['escribir', 'Escribir']].map(([k, l]) => `<button class="${kanaUI.readMode === k ? 'on' : ''}" data-rmode="${k}">${k === 'escribir' ? ic('pencil') + ' ' : ''}${l}</button>`).join('')}</div>
           <button class="btn primary wide" data-act="rstart">Empezar (${Math.min(KANA_ROUND, can)})</button>`
-        : `<p class="muted small">Practica unas cuantas filas más en <b>Practicar</b> para desbloquear palabras.</p>
-          <button class="btn ghost wide" data-ktab="practica">Ir a Practicar</button>`}
+        : `<p class="muted small">Haz unas cuantas lecciones más para desbloquear palabras.</p>
+          <button class="btn ghost wide" data-ktab="${sc === 'h' ? 'ruta' : 'practica'}">${sc === 'h' ? 'Ir a Aprender' : 'Ir a Practicar'}</button>`}
       </div>`;
   }
 
-  // --- pantalla de cada pregunta (presentación, kana o palabra)
+  // --- pantalla de cada pregunta (presentación, regla, kana, dibujo o palabra)
+  const familyRow = (k, sc, pool) => {
+    const fam = [...new Set([...(pool || []).filter((x) => x.ch.length === 1).map((x) => x.ch), ...kanaConfusables(k.ch, sc)])].slice(0, 6);
+    if (fam.length < 2) return '';
+    return `<div class="kfam">${fam.map((ch) => { const o = kanaOf(sc, ch); return `<span class="${ch === k.ch ? 'on' : ''}"><b lang="ja">${ch}</b><small>${o ? o.r : ''}</small></span>`; }).join('')}</div>`;
+  };
   function kanaQHTML(r, sc) {
     if (r.intro.length) {
-      const k = r.intro[0]; const n = r.introTotal - r.intro.length + 1;
+      const it = r.intro[0]; const n = r.introTotal - r.intro.length + 1;
+      const nextLbl = r.intro.length > 1 ? 'Siguiente →' : 'Empezar el test →';
+      if (it.rule) {
+        const [title, text, ex] = it.rule;
+        return {
+          label: `${esc(lessonById(r.lesson).title)} · ${n} de ${r.introTotal}`,
+          body: `
+            <article class="card kquiz krule">
+              <h2>${esc(title)}</h2>
+              <p>${esc(text)}</p>
+              <div class="mini-list">${ex.map(([jp, ro, es]) => `<div class="mini-row">${sayBtn(jp.split(' → ').pop(), 'say-sm')}<div class="mini-jp" lang="ja">${esc(jp)}<small class="romaji">${esc(ro)}</small></div><div class="mini-es">${esc(es)}</div></div>`).join('')}</div>
+            </article>`,
+          foot: `<button class="btn primary" data-act="kintro">${nextLbl}</button>`,
+        };
+      }
+      const k = it; const diff = kanaDiff(sc, k.ch);
       return {
-        label: `Kana nuevo · ${n} de ${r.introTotal}`,
+        label: `${r.lesson ? `Lección ${lessonNum(lessonById(r.lesson))} · ` : ''}Letra nueva ${n} de ${r.introTotal}`,
         body: `
           <article class="card center kquiz kintro">
-            <div class="kq-big" lang="ja">${k.ch}</div>
+            <div class="kintro-top">
+              <div class="kq-big" lang="ja">${k.ch}</div>
+              ${canDraw(k) ? `<button class="kintro-svg" data-act="kreplay" aria-label="Ver otra vez cómo se escribe">${Draw.svg(k.ch, { anim: true, nums: true })}</button>` : ''}
+            </div>
             <div class="kintro-r">${esc(k.r)} ${sayBtn(k.ch, 'say-lg')}</div>
             <p class="kintro-tip">${esc(kanaMnemo(sc, k.ch))}</p>
+            ${diff ? `<p class="kintro-diff"><b>No la confundas:</b> ${esc(diff)}</p>` : ''}
+            ${familyRow(k, sc, r.lesson ? r.pool : null)}
           </article>
-          <p class="muted small center">Escúchalo, dilo en voz alta y trázalo con el dedo en el aire.</p>`,
-        foot: `<button class="btn primary" data-act="kintro">${r.intro.length > 1 ? 'Siguiente kana' : 'Empezar el test'} →</button>`,
+          ${canDraw(k) ? `<p class="muted small center">Cálcala con el dedo siguiendo los números (dilo en voz alta mientras):</p>
+          <div class="dpad trace" id="dpad">${Draw.svg(k.ch, { cls: 'ghost', nums: true })}</div>
+          <div class="dtools"><button class="btn ghost" data-act="dclear">${ic('eraser')} Borrar</button></div>` : '<p class="muted small center">Escúchalo, dilo en voz alta y trázalo con el dedo en el aire.</p>'}`,
+        foot: `<button class="btn primary" data-act="kintro">${nextLbl}</button>`,
       };
     }
     const q = r.queue[0]; const answered = q.ans != null;
     const foot = answered ? nextBtn('knext') : '<button class="btn ghost" data-act="kidk">No lo sé</button>';
-    if (r.read) {
+    if (q.w) {
       const meaning = answered ? `<div class="meaning">${esc(q.w.es)} ${sayBtn(q.w.jp, 'say-sm')}</div>${q.w.note ? `<p class="note-mini">${ic('bulb')} ${esc(q.w.note)}</p>` : ''}` : '';
       if (q.type === 'escribir') {
         return {
@@ -1193,17 +1346,19 @@
         foot,
       };
     }
+    if (q.type === 'draw') return drawQHTML(q, sc, answered);
     const wrong = answered && (q.ans === 'idk' || q.opts[q.ans].key !== q.k.key);
     const showKana = q.type === 'k2r';
     const front = q.type === 'k2r' ? `<div class="kq-big" lang="ja">${q.k.ch}</div>`
       : q.type === 'r2k' ? `<div class="kq-big roma">${q.k.r}</div>`
       : `<div class="listen-big">${sayBtn(q.k.ch, 'say-xl')}</div>${answered ? `<div class="kq-mid" lang="ja">${q.k.ch} <span class="romaji">${q.k.r}</span></div>` : ''}`;
+    const diff = kanaDiff(sc, q.k.ch);
     return {
       label: { k2r: '¿Cómo se lee?', r2k: '¿Cuál es?', oir: '¿Qué kana has oído?' }[q.type],
       body: `
         <article class="card center kquiz">
           ${front}
-          ${wrong ? `<p class="note-mini"><b lang="ja">${q.k.ch}</b> = <b>${q.k.r}</b> · ${esc(kanaMnemo(sc, q.k.ch))}</p>` : ''}
+          ${wrong ? `<p class="note-mini full"><b lang="ja">${q.k.ch}</b> = <b>${q.k.r}</b> · ${esc(kanaMnemo(sc, q.k.ch))}${diff ? `<br><b>No la confundas:</b> ${esc(diff)}` : ''}</p>` : ''}
         </article>
         <div class="options grid2">${q.opts.map((o, i) => {
           let cls = ''; if (answered) { if (o.key === q.k.key) cls = 'correct'; else if (i === q.ans) cls = 'wrong'; }
@@ -1212,48 +1367,112 @@
       foot,
     };
   }
+  // Dibujar de memoria: te digo el sonido, lo dibujas y js/draw.js lo corrige (trazos, forma, orden y dirección)
+  function drawVerdict(q) {
+    const c = q.check; const ch = q.k.ch;
+    if (!c) return '';
+    if (q.ans === 'idk') return '';
+    const n = (i) => `el trazo ${i + 1}`;
+    const msg = {
+      ok: '¡Perfecto! Forma, orden y dirección correctos.',
+      dir: `Bien, pero ${c.bad.map(n).join(' y ')} va al revés: empieza donde está el número.`,
+      order: 'La forma está bien, pero los trazos van en otro orden: sigue los números.',
+      count: `Has hecho ${c.got} trazo${c.got === 1 ? '' : 's'}; ${ch} se escribe con ${c.want}.`,
+      like: c.like ? `Eso parece ${c.like} (${(kanaOf('h', c.like) || {}).r || ''}), no ${ch}.` : '',
+      shape: `${c.bad.length ? n(c.bad[0]).replace(/^e/, 'E') + ' no se parece' : 'No se parece'} al modelo. Mira cómo se escribe.`,
+      empty: 'No has dibujado nada.',
+    }[q.override ? 'ok' : c.reason];
+    const good = q.ok;
+    return `<p class="dverdict ${good ? (q.near ? 'near' : 'good') : 'bad'}">${ic(good ? 'check' : 'alert')} ${esc(q.override ? 'Vale, lo cuento como bien.' : msg)}</p>`;
+  }
+  function drawQHTML(q, sc, answered) {
+    const ch = q.k.ch;
+    const body = `
+      <article class="card center kquiz kdraw-q">
+        <div class="kdraw-prompt"><span class="kq-big roma">${esc(q.k.r)}</span>${sayBtn(ch, 'say-lg')}</div>
+        ${answered ? drawVerdict(q) : '<p class="muted small">Dibújala de memoria en el cuadro.</p>'}
+      </article>
+      <div class="dwrap ${answered ? 'answered' : ''}">
+        <div class="dpad ${answered ? 'locked' : ''}" id="dpad">${answered ? Draw.svg(ch, { cls: 'ref-over' }) : ''}</div>
+        ${answered ? `<div class="dmodel"><button class="kintro-svg" data-act="kreplay" aria-label="Ver otra vez cómo se escribe">${Draw.svg(ch, { anim: true, nums: true })}</button><small class="muted">Así se escribe</small></div>` : ''}
+      </div>
+      ${answered ? `${q.ok ? '' : `<p class="note-mini full"><b lang="ja">${ch}</b> = <b>${q.k.r}</b> · ${esc(kanaMnemo(sc, ch))}</p>`}`
+        : `<div class="dtools"><button class="btn ghost" data-act="dundo">${ic('undo')} Deshacer</button><button class="btn ghost" data-act="dclear">${ic('eraser')} Borrar</button></div>`}`;
+    const foot = answered
+      ? `${!q.ok && q.ans !== 'idk' ? '<button class="btn ghost" data-act="dover">Mi dibujo estaba bien</button>' : ''}${nextBtn('knext')}`
+      : '<button class="btn ghost" data-act="kidk">No lo sé</button><button class="btn primary" data-act="dcheck">Comprobar</button>';
+    return { label: '¿Cómo se escribe?', body, foot };
+  }
   function kanaNext() {
     clearAdvance();
     const r = kanaUI.run; const cur = r.queue.shift();
+    if (cur.type === 'draw' && !cur.retry) gradeDraw(cur.k, cur.ok ? (cur.near ? 1 : 2) : 0);
     if (!cur.ok && !cur.near) {
-      const label = r.read ? cur.w.jp : cur.k.ch;
+      const label = cur.w ? cur.w.jp : cur.k.ch;
       if (!r.missed.includes(label)) r.missed.push(label);
-      const again = r.read ? { ...cur, ans: null, ok: null, near: false, wr: {}, opts: shuffle(cur.opts), retry: true } : { ...kanaQ(cur.k, r.pool, kanaUI.script), retry: true };
+      const again = cur.w ? { ...cur, ans: null, ok: null, near: false, wr: {}, opts: shuffle(cur.opts), retry: true }
+        : { ...kanaQ(cur.k, r.pool, kanaUI.script, cur.type), retry: true };
       r.queue.push(again);
     } else { r.passed++; if (cur.ok && !cur.retry) r.firstOk++; }
+    if (!r.queue.length && r.lesson) finishLesson(r);
     renderKana(); window.scrollTo({ top: 0 });
   }
   // Memoria FSRS del kana: fallo = Otra vez · acierto lento = Difícil · acierto = Bien
+  function fsrsStep(st, grade) {
+    const t = Store.today();
+    st.f = FSRS.options(st.f || { s: null, d: null }, t, S().settings.retention || 0.9)[grade];
+    st.f.due = t + st.f.ivl;
+    return st;
+  }
   function gradeKana(k, ok, ms) {
     const st = { ...kanaStat(k.key) };
     if (ok) { st.c++; st.s++; } else { st.w++; st.s = 0; }
-    const t = Store.today();
-    st.f = FSRS.options(st.f || { s: null, d: null }, t, S().settings.retention || 0.9)[!ok ? 0 : ms > KANA_SLOW_MS ? 1 : 2];
-    st.f.due = t + st.f.ivl;
-    S().kana[k.key] = st; Store.logDay(ok ? 'ok' : 'fail'); Store.save();
+    S().kana[k.key] = fsrsStep(st, !ok ? 0 : ms > KANA_SLOW_MS ? 1 : 2);
+    Store.logDay(ok ? 'ok' : 'fail'); Store.save();
   }
+  // Escribirlo de memoria tiene su propia memoria (grade: 0 mal, 1 con fallos de orden/dirección, 2 bien)
+  function gradeDraw(k, grade) {
+    S().kanaDraw = S().kanaDraw || {};
+    const st = { ...(S().kanaDraw[k.key] || { c: 0, w: 0 }) };
+    if (grade) st.c++; else st.w++;
+    S().kanaDraw[k.key] = fsrsStep(st, grade);
+    Store.logDay(grade ? 'ok' : 'fail'); Store.save();
+  }
+  let drawPad = null;
   function bindKanaQ(r, sc) {
     on('[data-act="qz-quit"]', () => { clearAdvance(); kanaUI.run = null; renderKana(); window.scrollTo({ top: 0 }); });
+    on('[data-act="kreplay"]', (e) => { const s = e.currentTarget.querySelector('svg'); s.classList.remove('anim'); void s.getBoundingClientRect(); s.classList.add('anim'); });
+    const box = view.querySelector('#dpad');
+    drawPad = box ? Draw.pad(box, { strokes: r.intro.length ? [] : (r.queue[0].strokes || []) }) : null;
+    on('[data-act="dclear"]', () => drawPad && drawPad.clear());
+    on('[data-act="dundo"]', () => drawPad && drawPad.undo());
     if (r.intro.length) {
-      const k = r.intro[0];
-      if (r.spokenIntro !== k.key) { r.spokenIntro = k.key; Speech.speak(k.ch); }
+      const it = r.intro[0];
+      if (!it.rule && r.spokenIntro !== it.key) { r.spokenIntro = it.key; Speech.speak(it.ch); }
       on('[data-act="kintro"]', () => { r.intro.shift(); renderKana(); window.scrollTo({ top: 0 }); });
       return;
     }
     const q = r.queue[0];
     if (!q.t0) q.t0 = Date.now();
-    if (!r.read && q.type === 'oir' && !q.spoken) { q.spoken = true; Speech.speak(q.k.ch); }
+    if (!q.w && q.type === 'oir' && !q.spoken) { q.spoken = true; Speech.speak(q.k.ch); }
     const finish = (ok, ans, sound, near = false) => {
       if (q.ans != null) return;
       q.ans = ans; q.ok = ok; q.near = near && !ok; haptic(); Speech.speak(sound);
-      if (!r.read && !q.retry) gradeKana(q.k, ok, Date.now() - q.t0);
+      if (!q.w && q.type !== 'draw' && !q.retry) gradeKana(q.k, ok, Date.now() - q.t0);
       renderKana();
-      if (ok) autoAdvance(kanaNext);
+      if (ok && q.type !== 'draw') autoAdvance(kanaNext);
     };
     view.querySelectorAll('[data-kopt]').forEach((b) => b.addEventListener('click', () => { const i = +b.dataset.kopt; finish(q.opts[i].key === q.k.key, i, q.k.ch); }));
     view.querySelectorAll('[data-ropt]').forEach((b) => b.addEventListener('click', () => { const i = +b.dataset.ropt; finish(q.opts[i].r === q.w.r, i, q.w.jp); }));
-    on('[data-act="kidk"]', () => finish(false, 'idk', r.read ? q.w.jp : q.k.ch));
-    if (r.read && q.type === 'escribir') {
+    on('[data-act="kidk"]', () => finish(false, 'idk', q.w ? q.w.jp : q.k.ch));
+    on('[data-act="dcheck"]', () => {
+      if (!q.strokes.length) { toast('Dibuja la letra en el cuadro'); return; }
+      q.check = Draw.compare(q.strokes, q.k.ch);
+      q.ans = 'drawn'; q.ok = q.check.ok; q.near = q.check.ok && q.check.near;
+      haptic(); Speech.speak(q.k.ch); renderKana();
+    });
+    on('[data-act="dover"]', () => { q.ok = true; q.near = true; q.override = true; renderKana(); });
+    if (q.w && q.type === 'escribir') {
       bindWrite(q.wr, { kana: q.w.jp, romaji: q.w.r }, (c) => finish(c.res === 'ok', true, q.w.jp, c.res === 'near'), renderKana, () => { q.ok = true; q.near = false; });
     }
     on('[data-act="knext"]', kanaNext);
@@ -1266,6 +1485,9 @@
       Speech.speak(b.dataset.kc); renderKana();
       window.scrollTo({ top: 0, behavior: 'smooth' });
     }));
+    on('[data-act="kreplay"]', (e) => { const s = e.currentTarget.querySelector('svg'); s.classList.remove('anim'); void s.getBoundingClientRect(); s.classList.add('anim'); });
+    on('[data-act="kdraw1"]', () => { const k = kanaOf(kanaUI.script, kanaUI.detail.ch); kanaUI.run = { queue: [kanaQ(k, [k], 'h', 'draw')], pool: [k], intro: [], introTotal: 0, total: 1, passed: 0, firstOk: 0, missed: [] }; go(); });
+    view.querySelectorAll('[data-lesson]').forEach((b) => b.addEventListener('click', () => { startLesson(b.dataset.lesson); go(); }));
     view.querySelectorAll('[data-row]').forEach((b) => b.addEventListener('click', () => {
       const sel = selectedRows(); const id = b.dataset.row;
       const i = sel.indexOf(id);
@@ -1277,7 +1499,7 @@
     view.querySelectorAll('[data-rmode]').forEach((b) => b.addEventListener('click', () => { kanaUI.readMode = b.dataset.rmode; renderKana(); }));
     on('[data-act="kstart"]', () => { startKana(kanaUI.script); go(); });
     on('[data-act="kagain"]', () => { startKana(kanaUI.script); go(); });
-    on('[data-act="kdue"]', () => { startKana(kanaUI.script, kanaDueList(kanaUI.script)); go(); });
+    on('[data-act="kdue"]', () => { kanaUI.tab = 'practica'; startKana(kanaUI.script, kanaDueList(kanaUI.script)); go(); });
     on('[data-act="rstart"]', () => { startRead(kanaUI.script); go(); });
     on('[data-act="ragain"]', () => { startRead(kanaUI.script); go(); });
   }
