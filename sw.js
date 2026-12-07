@@ -1,5 +1,5 @@
 // Service worker: funciona offline. Sube VERSION cada vez que cambies archivos.
-const VERSION = 'nihongo-v12';
+const VERSION = 'nihongo-v13';
 const ASSETS = [
   './', 'index.html', 'css/styles.css', 'manifest.webmanifest',
   'data/kana.js', 'data/strokes.js', 'data/content.js',

@@ -12,8 +12,10 @@
     speechSynthesis.onvoiceschanged = pickVoice;
   }
 
-  function speak(text) {
+  // Sin voz (ajuste voice = false) solo suena lo que pides tocando un altavoz (force)
+  function speak(text, { force = false } = {}) {
     if (!('speechSynthesis' in window) || !text) return;
+    if (!force && window.Store && Store.s && Store.s.settings.voice === false) return;
     // quitar marcas que no se deben leer
     const clean = String(text).replace(/[〜~（）()・]/g, ' ');
     speechSynthesis.cancel();
@@ -24,5 +26,6 @@
     speechSynthesis.speak(u);
   }
 
-  window.Speech = { speak, available: () => 'speechSynthesis' in window };
+  const stop = () => { if ('speechSynthesis' in window) speechSynthesis.cancel(); };
+  window.Speech = { speak, stop, available: () => 'speechSynthesis' in window };
 })();

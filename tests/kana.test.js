@@ -54,7 +54,11 @@ test('la ruta de hiragana enseña cada kana básico una sola vez, con truco, dif
   }
   const ids = window.KANA_LESSONS.map((L) => L.id);
   assert.equal(new Set(ids).size, ids.length);
-  for (const L of window.KANA_LESSONS) if (L.rule) assert.ok(window.KANA_RULES[L.rule], L.id);
+  for (const L of window.KANA_LESSONS) {
+    if (L.rule) assert.ok(window.KANA_RULES[L.rule], L.id);
+    assert.ok(L.key, `idea clave de ${L.id}`);
+    assert.equal(L.day, undefined, `${L.id} no se ata a un día`);
+  }
 });
 
 test('palabras en hiragana: el romaji coincide con el kana (は final = wa)', () => {

@@ -14,7 +14,9 @@
   const seal = (u, cls = '') => `<span class="seal seal-${u.kind || 'core'} ${cls}" lang="ja"${u.iconRead ? ` title="${esc(u.iconRead)}"` : ''}>${u.icon}</span>`;
   const ITEMS = {}; ITEMS_LIST.forEach((it) => (ITEMS[it.id] = it));
   const UNIT = {}; UNITS.forEach((u) => (UNIT[u.id] = u));
-  const canSpeak = Speech.available();
+  // Voz: se puede apagar (Perfil o el altavoz de los tests) para estudiar sin escuchar. Apagada, no hay preguntas
+  // de oído y nada suena solo; los botones de altavoz siguen sonando si los tocas.
+  const canSpeak = () => Speech.available() && S().settings.voice !== false;
   const learnedIds = () => Object.keys(S().srs).filter((id) => ITEMS[id]);
   const unitVisible = (u) => u.kind !== 'adult' || S().settings.adult;
 
@@ -169,6 +171,7 @@
       <div class="qz">
         <div class="qz-top">
           <button class="qz-x" data-act="qz-quit" aria-label="Salir">✕</button>
+          ${Speech.available() ? `<button class="qz-voice ${canSpeak() ? '' : 'off'}" data-act="qz-voice" aria-pressed="${canSpeak()}" aria-label="${canSpeak() ? 'Quitar la voz' : 'Poner la voz'}">${ic(canSpeak() ? 'speaker' : 'mute')}</button>` : ''}
           <div class="quiz-progress"><div style="width:${total ? Math.min(100, (done / total) * 100) : 0}%"></div></div>
           <span class="qz-count">${Math.min(done, total)}/${total}</span>
         </div>
@@ -236,7 +239,7 @@
       if (s >= 7) return writeOn() ? 'write' : canBuild(it) ? 'build' : 'reverse';
       return canBuild(it) && Math.random() < 0.5 ? 'build' : 'reverse';
     }
-    if (canSpeak && (mode === 'audio' || (s >= 3 && Math.random() < 0.5))) return 'listen';
+    if (canSpeak() && (mode === 'audio' || (s >= 3 && Math.random() < 0.5))) return 'listen';
     return 'meaning';
   }
   function reviewExercise(k, mode) {
@@ -255,6 +258,7 @@
   // Devuelve { prompt, body, foot } para la pantalla de test
   function exerciseHTML(ex) {
     const it = ITEMS[ex.id];
+    if (ex.type === 'listen' && !ex.answered && !canSpeak()) ex.type = 'meaning'; // sin voz: se lee en vez de oírse
     if (!ex.t0) ex.t0 = Date.now();
     const long = [...it.jp].length > 6;
     let front, answer = '', foot;
@@ -372,8 +376,8 @@
   // Test de las nuevas: ronda 1 reconocer (opción múltiple u oído), ronda 2 producir (construir o elegir; escribir si es corta)
   function newQuizExercise(id, stage) {
     const it = ITEMS[id];
-    if (stage === 'rec') return makeExercise(id, canSpeak && Math.random() < 0.35 ? 'listen' : 'meaning', 'rec');
-    if (it.hear) return makeExercise(id, canSpeak ? 'listen' : 'meaning', 'rec'); // solo para entender: otra vez de oído
+    if (stage === 'rec') return makeExercise(id, canSpeak() && Math.random() < 0.35 ? 'listen' : 'meaning', 'rec');
+    if (it.hear) return makeExercise(id, canSpeak() ? 'listen' : 'meaning', 'rec'); // solo para entender: otra vez de oído
     const short = [...(it.kana || it.jp)].length <= 8;
     return makeExercise(id, writeOn() && short && Math.random() < 0.5 ? 'write' : canBuild(it) ? 'build' : 'reverse', 'prod');
   }
@@ -564,7 +568,7 @@
   let rev = null, build = null, libre = null;
   const REV_CHUNK = 20;
 
-  const reviewMode = () => { const m = S().settings.reviewMode || 'mix'; return m === 'audio' && !canSpeak ? 'mix' : m; };
+  const reviewMode = () => { const m = S().settings.reviewMode || 'mix'; return m === 'audio' && !canSpeak() ? 'mix' : m; };
   const modeSide = (m) => (m === 'p' ? 'p' : m === 'mix' ? undefined : 'r');
 
   function renderRepaso(sub) {
@@ -629,7 +633,7 @@
     const nR = SRS.due('r').length, nP = SRS.due('p').length;
     const modeSwitch = `
       <div class="seg wide small-seg">
-        ${[['mix', 'Mixto'], ['r', `${ic('eye')} Reconocer${nR ? ` ${nR}` : ''}`], ['p', `${ic('mic')} Producir${nP ? ` ${nP}` : ''}`], ...(canSpeak ? [['audio', `${ic('headphones')} Oído`]] : [])].map(([m, l]) =>
+        ${[['mix', 'Mixto'], ['r', `${ic('eye')} Reconocer${nR ? ` ${nR}` : ''}`], ['p', `${ic('mic')} Producir${nP ? ` ${nP}` : ''}`], ...(canSpeak() ? [['audio', `${ic('headphones')} Oído`]] : [])].map(([m, l]) =>
           `<button class="${mode === m ? 'on' : ''}" data-mode="${m}">${l}</button>`).join('')}
       </div>`;
     const ids = Object.keys(S().srs).filter((id) => ITEMS[id]);
@@ -790,6 +794,7 @@
   }
 
   function numPracticeMenu() {
+    if (numUI.type === 'oir' && !canSpeak()) numUI.type = 'leer';
     const topicBtn = (x) => {
       const p = x.id === 'mix' ? null : topicPct(x.id);
       const cls = p == null ? '' : p >= 90 ? 'good' : p < 60 ? 'bad' : '';
@@ -802,7 +807,7 @@
       ${NUM_GROUPS.map(([g, l]) => `<p class="topic-group">${l}</p><div class="topic-grid">${N.TOPICS.filter((x) => x.group === g).map(topicBtn).join('')}${g === 'ctr' ? topicBtn(N.MIX) : ''}</div>`).join('')}
       <p class="muted small center">El % es tu acierto en las últimas 20 preguntas de cada tema.</p>
       <div class="start-bar ${r && r.done ? 'static' : ''}">
-        <div class="seg wide">${NUM_TYPES.map(([k, l, i]) => `<button class="${numUI.type === k ? 'on' : ''}" data-ntype="${k}">${ic(i)} ${l}</button>`).join('')}</div>
+        <div class="seg wide">${NUM_TYPES.filter(([k]) => k !== 'oir' || canSpeak()).map(([k, l, i]) => `<button class="${numUI.type === k ? 'on' : ''}" data-ntype="${k}">${ic(i)} ${l}</button>`).join('')}</div>
         <button class="btn primary wide" data-act="nstart">Empezar · ${esc(cur.name)} (${cur.id === 'mix' ? NUM_ROUND : roundSize(cur)})</button>
       </div>`;
   }
@@ -816,6 +821,7 @@
   // --- pregunta
   const NUM_PROMPT = { oir: 'Escucha: ¿qué número es?', oirOpt: 'Escucha: ¿qué has oído?', leer: '¿Cómo se dice?', decir: 'Escribe cómo se dice (en romaji)' };
   function numQHTML(q) {
+    if (q.type === 'oir' && q.ans == null && !canSpeak()) Object.assign(q, numQ(q.tid, 'leer', q.v)); // sin voz
     const t = N.topic(q.tid); const answered = q.ans != null;
     const prompt = NUM_PROMPT[q.type === 'oir' && !t.keypad ? 'oirOpt' : q.type];
     const label = numUI.run.tid === 'mix' ? `${esc(t.name)} · ${prompt}` : prompt;
@@ -952,7 +958,7 @@
   const KANA_ROUND = 10;
   const KANA_SLOW_MS = 4000; // acertar tardando más = "Difícil"
   const canDraw = (k) => !!(k && window.KANA_STROKES && KANA_STROKES[k.ch]);
-  const kanaModes = (sc) => [['mix', 'Mixto'], ['k2r', 'あ → a'], ['r2k', 'a → あ'], ...(canSpeak ? [['oir', 'Oír']] : []), ...(sc === 'h' ? [['draw', 'Dibujar']] : [])];
+  const kanaModes = (sc) => [['mix', 'Mixto'], ['k2r', 'あ → a'], ['r2k', 'a → あ'], ...(canSpeak() ? [['oir', 'Oír']] : []), ...(sc === 'h' ? [['draw', 'Dibujar']] : [])];
   const kanaUI = { script: 'h', tab: 'ruta', mode: 'mix', readMode: 'elegir', run: null, detail: null };
   function kanaStat(key) { return S().kana[key] || { c: 0, w: 0, s: 0 }; }
   const kanaMem = (key) => (S().kana[key] || {}).f || null;
@@ -1021,9 +1027,9 @@
   function renderKana() {
     const sc = kanaUI.script;
     const r = kanaUI.run;
-    if (r && (r.intro.length || r.queue.length)) {
+    if (r && r.queue.length) {
       const x = kanaQHTML(r, sc);
-      paint(focusHTML({ done: r.passed + (r.introTotal - r.intro.length), total: r.total + r.introTotal, label: x.label, body: x.body, foot: x.foot }), true);
+      paint(focusHTML({ done: r.done, total: r.steps + r.extra, label: x.label, body: x.body, foot: x.foot }), true);
       bindKanaQ(r, sc);
       return;
     }
@@ -1048,7 +1054,7 @@
     bindKana();
   }
 
-  // --- Aprender: la ruta de lecciones con el plan de dos días
+  // --- Aprender: la ruta de lecciones
   function kanaRoute() {
     const r = kanaUI.run;
     const done = lessonsDone(), nx = nextLesson(), due = kanaDueList('h');
@@ -1060,18 +1066,18 @@
         <span class="ls-st">${{ new: '', started: 'A medias', done: 'Hecha', master: 'Dominada' }[st]}</span>
       </button>`;
     };
-    const day = (d) => `<div class="kgrid-label">Día ${d}</div><div class="lessons">${KANA_LESSONS.filter((L) => L.day === d).map(row).join('')}</div>`;
+    const group = (label, test) => `<div class="kgrid-label">${label}</div><div class="lessons">${KANA_LESSONS.filter(test).map(row).join('')}</div>`;
     return `
-      ${r && r.lesson && !r.queue.length && !r.intro.length ? lessonEnd(r) : ''}
+      ${r && r.lesson && !r.queue.length ? lessonEnd(r) : ''}
       <div class="card plan">
-        <div class="plan-top"><b>Objetivo: leer hiragana en 2 días</b><span>${done.length}/${KANA_LESSONS.length}</span></div>
+        <div class="plan-top"><b>Ruta de hiragana</b><span>${done.length}/${KANA_LESSONS.length}</span></div>
         <div class="quiz-progress"><div style="width:${(done.length / KANA_LESSONS.length) * 100}%"></div></div>
-        <p class="muted small">${nx ? esc(KANA_PLAN[nx.day]) : 'Ruta completada: ya lees hiragana. Repasa los pendientes cada día y lee palabras para ganar velocidad.'}</p>
+        <p class="muted small">${nx ? `Siguiente: <b lang="ja">${lessonPreview(nx)}</b> · ${esc(nx.key)}` : 'Ruta completada: ya lees hiragana. Repasa los pendientes cada día y lee palabras para ganar velocidad.'}</p>
         ${due.length ? `<button class="btn ghost wide" data-act="kdue">${ic('repeat')} Antes, repasa ${due.length} pendiente${due.length > 1 ? 's' : ''}</button>` : ''}
         ${nx ? `<button class="btn primary wide" data-lesson="${nx.id}">Lección ${lessonNum(nx)}: ${esc(nx.title)} →</button>` : '<button class="btn primary wide" data-ktab="leer">Leer palabras</button>'}
       </div>
       <p class="muted small">Las letras van por familias de formas parecidas: aprendes a distinguirlas desde el principio en vez de confundirlas después.</p>
-      ${day(1)}${day(2)}`;
+      ${group('Las 46 letras', (L) => !L.rule)}${group('Marcas, combinaciones y lectura', (L) => !!L.rule)}`;
   }
   const wordRow = (w) => `<div class="mini-row">${sayBtn(w.jp, 'say-sm')}<div class="mini-jp" lang="ja">${esc(w.jp)}<small class="romaji">${esc(w.r)}</small></div><div class="mini-es">${esc(w.es)}</div></div>`;
   const missedKana = (r) => (r.missed.length ? `<div class="kmissed">${r.missed.map((m) => `<span lang="ja">${esc(m)}</span>`).join('')}</div>` : '');
@@ -1085,37 +1091,47 @@
       (words.length ? `<h3 class="section-title">Ya puedes leer</h3><div class="mini-list">${words.map(wordRow).join('')}</div>` : '');
   }
   // Test de la lección: cada letra nueva se lee, se reconoce (o se oye) y se dibuja, y salen algunas de lecciones anteriores
+  // Una ronda de kana: la cola lleva presentaciones ({ type: 'intro' }) y preguntas. total = preguntas (para
+  // "X de N a la primera"); steps + extra = todo lo que vas a ver, contando las falladas que se repiten (una vez).
+  const newKanaRun = (queue, extra = {}) => ({ queue, steps: queue.length, total: queue.filter((q) => q.type !== 'intro').length, done: 0, extra: 0, firstOk: 0, missed: [], pool: [], ...extra });
+  const wordQ = (w, pool, type = 'elegir') => ({ w, type, opts: wordOptions(w, pool), ans: null, wr: {} });
+  // Lección: cada letra se presenta y se pregunta al momento (y la anterior otra vez, para no olvidarla mientras
+  // llegan las nuevas); luego todas mezcladas con las de lecciones anteriores que más se te olvidan, dibujarlas de
+  // memoria y leer palabras reales con lo aprendido.
   function startLesson(id) {
     const L = lessonById(id);
     const ks = lessonKana(L);
-    let intro, queue;
+    let queue;
     if (L.rule) {
-      intro = KANA_RULES[L.rule].map((card) => ({ rule: card }));
+      const cards = KANA_RULES[L.rule].map((card) => ({ type: 'intro', rule: card }));
       if (L.rule === 'read') {
         const pool = readPool('h', true);
         // palabras con っ (consonante doble), vocal larga o は que se lee wa
         const tricky = shuffle(pool.filter((w) => /([kstpc])\1|aa|ii|uu|ee|oo|ou|ei|wa$/.test(w.r)));
         const ws = [...tricky, ...shuffle(pool.filter((w) => !tricky.includes(w)))].slice(0, KANA_ROUND);
-        queue = ws.map((w) => ({ w, type: 'elegir', opts: wordOptions(w, pool), ans: null, wr: {} }));
+        queue = [...cards, ...ws.map((w) => wordQ(w, pool))];
       } else {
         const pick = shuffle(ks).slice(0, 12);
         const drawn = L.combos ? [] : pick.filter(canDraw).slice(0, 3);
-        queue = [...pick.map((k, i) => kanaQ(k, ks, 'h', i % 2 ? 'r2k' : 'k2r')), ...drawn.map((k) => kanaQ(k, ks, 'h', 'draw'))];
+        queue = [...cards, ...pick.map((k, i) => kanaQ(k, ks, 'h', i % 2 ? 'r2k' : 'k2r')), ...drawn.map((k) => kanaQ(k, ks, 'h', 'draw'))];
       }
     } else {
-      intro = ks;
       const before = KANA_LESSONS.slice(0, lessonNum(L) - 1).filter((x) => x.kana && !x.rule).flatMap(lessonKana);
-      const old = shuffle(before).slice(0, Math.min(4, before.length));
+      const old = before.map((k) => ({ k, w: Math.random() * kanaWeight(k) })).sort((a, b) => b.w - a.w).slice(0, 4).map((x) => x.k);
       const pool = [...ks, ...before];
-      const hear = (k) => (canSpeak && Math.random() < 0.5 ? 'oir' : 'r2k');
+      const q = (k, t) => kanaQ(k, pool, 'h', t);
+      const hear = () => (canSpeak() && Math.random() < 0.5 ? 'oir' : 'r2k');
+      const known = new Set(pool.map((k) => k.ch)), mine = new Set(ks.map((k) => k.ch));
+      const readable = readPool('h', true).filter((w) => kanaReadable(w.jp, known));
+      const words = shuffle(readable.filter((w) => [...w.jp].some((c) => mine.has(c)))).slice(0, 3);
       queue = [
-        ...shuffle(ks).map((k) => kanaQ(k, pool, 'h', 'k2r')),
-        ...shuffle([...ks.map((k) => kanaQ(k, pool, 'h', hear(k))), ...old.map((k) => kanaQ(k, pool, 'h', Math.random() < 0.5 ? 'k2r' : 'r2k'))]),
-        ...shuffle(ks).map((k) => kanaQ(k, pool, 'h', 'r2k')),
-        ...shuffle(ks.filter(canDraw)).map((k) => kanaQ(k, pool, 'h', 'draw')),
+        ...ks.flatMap((k, i) => [{ type: 'intro', k }, q(k, 'k2r'), ...(i ? [q(ks[i - 1], 'r2k')] : [])]),
+        ...shuffle([...ks.map((k) => q(k, hear())), ...old.map((k) => q(k, Math.random() < 0.5 ? 'k2r' : 'r2k'))]),
+        ...shuffle(ks.filter(canDraw)).map((k) => q(k, 'draw')),
+        ...words.map((w) => wordQ(w, readable)),
       ];
     }
-    kanaUI.run = { lesson: L.id, read: false, queue, pool: ks, intro, introTotal: intro.length, total: queue.length, passed: 0, firstOk: 0, missed: [] };
+    kanaUI.run = newKanaRun(queue, { lesson: L.id, pool: ks });
   }
   function finishLesson(r) {
     const done = lessonsDone();
@@ -1214,7 +1230,7 @@
     if (!kanaMem(k.key)) return 'k2r';
     const r = Math.random();
     if (sc === 'h' && canDraw(k) && r < 0.15) return 'draw';
-    return r < 0.45 ? 'k2r' : r < 0.75 || !canSpeak ? 'r2k' : 'oir';
+    return r < 0.45 ? 'k2r' : r < 0.75 || !canSpeak() ? 'r2k' : 'oir';
   }
   // Opciones: primero los kana con los que se confunde (si ya los has visto o están en la ronda), luego el resto
   function kanaOptions(k, pool, sc) {
@@ -1232,8 +1248,13 @@
     const pool = list || practicePool(sc);
     const src = draw ? pool.filter(canDraw) : pool;
     const ks = list ? shuffle(src).slice(0, 20) : kanaRound(src, draw ? drawMem : kanaMem);
-    const intro = [...new Map(ks.filter((k) => !S().kana[k.key]).map((k) => [k.key, k])).values()].slice(0, 5);
-    kanaUI.run = { queue: ks.map((k) => kanaQ(k, pool, sc, type)), pool, intro, introTotal: intro.length, total: ks.length, passed: 0, firstOk: 0, missed: [] };
+    const shown = new Set(); // kana nuevos (hasta 5): se presentan justo antes de su primera pregunta
+    const queue = ks.flatMap((k) => {
+      const q = kanaQ(k, pool, sc, type);
+      if (S().kana[k.key] || shown.has(k.key) || shown.size >= 5) return [q];
+      shown.add(k.key); return [{ type: 'intro', k }, q];
+    });
+    kanaUI.run = newKanaRun(queue, { pool });
   }
 
   // --- leer palabras (solo las que puedes leer con los kana que ya has practicado)
@@ -1261,7 +1282,7 @@
   function startRead(sc) {
     const pool = readPool(sc);
     const ws = Quiz.makeDeck(pool, { key: (w) => w.r }).take(KANA_ROUND);
-    kanaUI.run = { read: true, intro: [], introTotal: 0, queue: ws.map((w) => ({ w, type: kanaUI.readMode, opts: wordOptions(w, pool), ans: null, wr: {} })), total: ws.length, passed: 0, firstOk: 0, missed: [] };
+    kanaUI.run = newKanaRun(ws.map((w) => wordQ(w, pool, kanaUI.readMode)), { read: true });
   }
   function kanaReadMenu(sc) {
     const r = kanaUI.run;
@@ -1288,13 +1309,13 @@
     return `<div class="kfam">${fam.map((ch) => { const o = kanaOf(sc, ch); return `<span class="${ch === k.ch ? 'on' : ''}"><b lang="ja">${ch}</b><small>${o ? o.r : ''}</small></span>`; }).join('')}</div>`;
   };
   function kanaQHTML(r, sc) {
-    if (r.intro.length) {
-      const it = r.intro[0]; const n = r.introTotal - r.intro.length + 1;
-      const nextLbl = r.intro.length > 1 ? 'Siguiente →' : 'Empezar el test →';
+    if (r.queue[0].type === 'intro') {
+      const it = r.queue[0];
+      const nextLbl = r.queue[1] && r.queue[1].type === 'intro' ? 'Siguiente →' : 'Entendido →';
       if (it.rule) {
         const [title, text, ex] = it.rule;
         return {
-          label: `${esc(lessonById(r.lesson).title)} · ${n} de ${r.introTotal}`,
+          label: esc(lessonById(r.lesson).title),
           body: `
             <article class="card kquiz krule">
               <h2>${esc(title)}</h2>
@@ -1304,9 +1325,9 @@
           foot: `<button class="btn primary" data-act="kintro">${nextLbl}</button>`,
         };
       }
-      const k = it; const diff = kanaDiff(sc, k.ch);
+      const k = it.k; const diff = kanaDiff(sc, k.ch);
       return {
-        label: `${r.lesson ? `Lección ${lessonNum(lessonById(r.lesson))} · ` : ''}Letra nueva ${n} de ${r.introTotal}`,
+        label: `${r.lesson ? `Lección ${lessonNum(lessonById(r.lesson))} · ` : ''}Letra nueva`,
         body: `
           <article class="card center kquiz kintro">
             <div class="kintro-top">
@@ -1325,6 +1346,7 @@
       };
     }
     const q = r.queue[0]; const answered = q.ans != null;
+    if (q.type === 'oir' && !answered && !canSpeak()) q.type = 'r2k'; // sin voz: se reconoce leyendo
     const foot = answered ? nextBtn('knext') : '<button class="btn ghost" data-act="kidk">No lo sé</button>';
     if (q.w) {
       const meaning = answered ? `<div class="meaning">${esc(q.w.es)} ${sayBtn(q.w.jp, 'say-sm')}</div>${q.w.note ? `<p class="note-mini">${ic('bulb')} ${esc(q.w.note)}</p>` : ''}` : '';
@@ -1405,15 +1427,17 @@
   }
   function kanaNext() {
     clearAdvance();
-    const r = kanaUI.run; const cur = r.queue.shift();
+    const r = kanaUI.run; const cur = r.queue.shift(); r.done++;
+    if (cur.type === 'intro') { renderKana(); window.scrollTo({ top: 0 }); return; }
     if (cur.type === 'draw' && !cur.retry) gradeDraw(cur.k, cur.ok ? (cur.near ? 1 : 2) : 0);
     if (!cur.ok && !cur.near) {
       const label = cur.w ? cur.w.jp : cur.k.ch;
       if (!r.missed.includes(label)) r.missed.push(label);
       const again = cur.w ? { ...cur, ans: null, ok: null, near: false, wr: {}, opts: shuffle(cur.opts), retry: true }
         : { ...kanaQ(cur.k, r.pool, kanaUI.script, cur.type), retry: true };
-      r.queue.push(again);
-    } else { r.passed++; if (cur.ok && !cur.retry) r.firstOk++; }
+      // se repite una sola vez, al final; si vuelves a fallarla, sigue (así el test siempre termina)
+      if (!cur.retry) { r.queue.push(again); r.extra++; }
+    } else if (cur.ok && !cur.retry) r.firstOk++;
     if (!r.queue.length && r.lesson) finishLesson(r);
     renderKana(); window.scrollTo({ top: 0 });
   }
@@ -1443,16 +1467,15 @@
     on('[data-act="qz-quit"]', () => { clearAdvance(); kanaUI.run = null; renderKana(); window.scrollTo({ top: 0 }); });
     on('[data-act="kreplay"]', (e) => { const s = e.currentTarget.querySelector('svg'); s.classList.remove('anim'); void s.getBoundingClientRect(); s.classList.add('anim'); });
     const box = view.querySelector('#dpad');
-    drawPad = box ? Draw.pad(box, { strokes: r.intro.length ? [] : (r.queue[0].strokes || []) }) : null;
+    const q = r.queue[0];
+    drawPad = box ? Draw.pad(box, { strokes: q.type === 'intro' ? [] : q.strokes || [] }) : null;
     on('[data-act="dclear"]', () => drawPad && drawPad.clear());
     on('[data-act="dundo"]', () => drawPad && drawPad.undo());
-    if (r.intro.length) {
-      const it = r.intro[0];
-      if (!it.rule && r.spokenIntro !== it.key) { r.spokenIntro = it.key; Speech.speak(it.ch); }
-      on('[data-act="kintro"]', () => { r.intro.shift(); renderKana(); window.scrollTo({ top: 0 }); });
+    if (q.type === 'intro') {
+      if (q.k && !q.spoken) { q.spoken = true; Speech.speak(q.k.ch); }
+      on('[data-act="kintro"]', kanaNext);
       return;
     }
-    const q = r.queue[0];
     if (!q.t0) q.t0 = Date.now();
     if (!q.w && q.type === 'oir' && !q.spoken) { q.spoken = true; Speech.speak(q.k.ch); }
     const finish = (ok, ans, sound, near = false) => {
@@ -1486,7 +1509,7 @@
       window.scrollTo({ top: 0, behavior: 'smooth' });
     }));
     on('[data-act="kreplay"]', (e) => { const s = e.currentTarget.querySelector('svg'); s.classList.remove('anim'); void s.getBoundingClientRect(); s.classList.add('anim'); });
-    on('[data-act="kdraw1"]', () => { const k = kanaOf(kanaUI.script, kanaUI.detail.ch); kanaUI.run = { queue: [kanaQ(k, [k], 'h', 'draw')], pool: [k], intro: [], introTotal: 0, total: 1, passed: 0, firstOk: 0, missed: [] }; go(); });
+    on('[data-act="kdraw1"]', () => { const k = kanaOf(kanaUI.script, kanaUI.detail.ch); kanaUI.run = newKanaRun([kanaQ(k, [k], 'h', 'draw')], { pool: [k] }); go(); });
     view.querySelectorAll('[data-lesson]').forEach((b) => b.addEventListener('click', () => { startLesson(b.dataset.lesson); go(); }));
     view.querySelectorAll('[data-row]').forEach((b) => b.addEventListener('click', () => {
       const sel = selectedRows(); const id = b.dataset.row;
@@ -1626,6 +1649,8 @@
           <input type="checkbox" class="switch" id="s-fun" ${set.fun ? 'checked' : ''}></label>
         <label class="set"><span>Contenido +18<small>Picante y palabrotas fuertes (en el reto y la biblioteca)</small></span>
           <input type="checkbox" class="switch" id="s-adult" ${set.adult ? 'checked' : ''}></label>
+        <label class="set"><span>Voz<small>Quítala cuando no puedas escuchar: no habrá preguntas de oído y nada sonará solo (también desde el altavoz de arriba en los tests)</small></span>
+          <input type="checkbox" class="switch" id="s-voice" ${set.voice !== false ? 'checked' : ''}></label>
         <label class="set"><span>Velocidad de voz <small id="rate-v">${set.rate.toFixed(2)}x</small></span>
           <span class="rate-wrap"><input type="range" id="s-rate" min="0.5" max="1.2" step="0.05" value="${set.rate}">${sayBtn('こんにちは、よろしくね', 'say-sm')}</span></label>
         <label class="set"><span>Tema</span>
@@ -1681,6 +1706,7 @@
     const bind = (sel, ev, fn) => { const el = view.querySelector(sel); if (el) el.addEventListener(ev, fn); };
     const resetDaily = () => { const d = s.daily; if (d && d.step === 'learn' && d.idx === 0 && !d.seenAll && !d.learned) s.daily = null; };
     bind('#s-romaji', 'change', (e) => { set.romaji = e.target.checked; Store.save(); applySettings(); });
+    bind('#s-voice', 'change', (e) => { set.voice = e.target.checked; Store.save(); });
     bind('#s-perday', 'change', (e) => { set.perDay = +e.target.value; Store.save(); toast('Se aplicará en el próximo reto'); });
     bind('#s-ret', 'change', (e) => { set.retention = +e.target.value; Store.save(); toast('Se aplica a los próximos repasos'); });
     bind('#s-write', 'change', (e) => { set.writeP = e.target.checked; Store.save(); resetSessions(); });
@@ -1788,7 +1814,9 @@
   window.addEventListener('hashchange', () => { route(); window.scrollTo({ top: 0 }); });
   document.addEventListener('click', (e) => {
     const b = e.target.closest('[data-say]');
-    if (b) { e.preventDefault(); e.stopPropagation(); Speech.speak(b.dataset.say); b.classList.add('pulse'); setTimeout(() => b.classList.remove('pulse'), 400); }
+    const v = e.target.closest('[data-act="qz-voice"]');
+    if (v) { e.preventDefault(); e.stopPropagation(); S().settings.voice = !canSpeak(); if (!canSpeak()) Speech.stop(); Store.save(); route(); return; }
+    if (b) { e.preventDefault(); e.stopPropagation(); Speech.speak(b.dataset.say, { force: true }); b.classList.add('pulse'); setTimeout(() => b.classList.remove('pulse'), 400); }
   }, true);
   document.addEventListener('keydown', (e) => {
     if (e.key !== 'Enter' || e.target.matches('input, textarea, select')) return;
