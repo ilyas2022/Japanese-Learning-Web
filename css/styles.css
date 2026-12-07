@@ -409,6 +409,10 @@ body.quizzing .view { padding-bottom: 0; animation: none; }
 .qz-top .quiz-progress { flex: 1; margin: 0; }
 .qz-x { width: 36px; height: 36px; border-radius: 50%; font-size: 18px; color: var(--ink2); display: grid; place-items: center; flex: none; margin-left: -6px; }
 .qz-x:active { background: var(--bg2); }
+.qz-voice { width: 36px; height: 36px; border-radius: 50%; color: var(--ink2); display: grid; place-items: center; flex: none; }
+.qz-voice svg { width: 20px; height: 20px; }
+.qz-voice.off { opacity: .5; }
+.qz-voice:active { background: var(--bg2); }
 .qz-count { font-size: 13px; font-weight: 700; color: var(--ink2); min-width: 38px; text-align: right; font-variant-numeric: tabular-nums; }
 .qz-label { text-align: center; color: var(--ink2); font-size: 14px; font-weight: 600; margin: 4px 0 8px; }
 .qz-body { display: flex; flex-direction: column; gap: 10px; }

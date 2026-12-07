@@ -35,27 +35,27 @@ window.KANA_COMBOS = (function () {
 window.KANA_MNEMO = {
   // Hiragana: cada truco une la FORMA con el SONIDO. Las diferencias con sus parecidos están en KANA_DIFF.
   h: {
-    'い': 'Escribe "ii" deprisa y sin puntos: te quedan dos palitos de pie, el izquierdo con ganchito. い = i.',
+    'い': 'Dos letras i minúsculas sin punto, una al lado de la otra: i + i. La izquierda lleva un ganchito y la derecha es más cortita. い = i.',
     'り': 'Las dos orillas de un RÍo: la derecha es larguísima y se va corriente abajo. り = ri.',
-    'こ': 'Dos peces KOi nadando uno encima del otro, cada uno con su colita. こ = ko.',
+    'こ': 'Dos carpas KOi (los peces de colores de los estanques japoneses) nadando una encima de la otra, cada una con su colita. こ = ko.',
     'に': 'Un palo y, a su lado, dos rayitas: esas dos rayitas son el 2 en japonés (二, que se dice "ni"). に = ni.',
-    'け': 'Un poste y, al lado, una cruz con la pata larga: una señal rarísima y te preguntas "¿QUÉ pone?". け = ke.',
+    'け': 'Una K mayúscula con el palo separado: el poste de la izquierda es el palo de la K y la cruz de la derecha, sus brazos. K + e = KE. け = ke.',
     'は': 'Escribe "Ha" a mano: el poste y la cruz son la H, y el nudo de abajo es la a. は = ha. Cuando es partícula (わたしは…) se lee "wa".',
     'ほ': 'Es は con tejado: la raya de arriba cierra la casa y la convierte en un HOgar. ほ = ho.',
-    'ま': 'Un MÁstil de barco: el palo con dos velas cruzadas y la cuerda atada abajo con un nudo. ま = ma.',
+    'ま': 'El MÁstil de un barco: un palo con dos velas cruzadas y la cuerda atada abajo con un nudo. ま = ma.',
     'よ': 'Un YO-YO: el hilo baja, abajo da la vuelta (el nudo) y la rayita es el dedo que lo sujeta. よ = yo.',
-    'も': 'Un anzuelo con dos cebos atravesados: el pez se lo llevó de un MOrdisco. も = mo.',
-    'さ': 'La parte de abajo se ha separado de un SAlto: no toca lo de arriba. さ = sa.',
-    'き': 'Una llave antigua (en inglés "key", que suena "ki"): las dos rayas son los dientes de la llave. き = ki.',
+    'も': 'Un anzuelo con dos gusanos atravesados: el pez ya le ha dado un MOrdisco. も = mo.',
+    'さ': 'Un SAltador de trampolín: la cruz es el trampolín y la curva de abajo es él cayendo al agua, ya separado (no toca la cruz). さ = sa.',
+    'き': 'Una llave antigua: las dos rayas son los dientes. Llamas a la puerta y abres con ella: "¿QUIén hay en casa?". き = ki.',
     'ち': 'Un CHIco barrigón: brazos en cruz arriba y la barriga sale hacia la derecha, todo de un trazo. ち = chi.',
     'し': 'Una caña con su anzuelo. Cuando pescas, todos te mandan callar: "¡SHHH!". し = shi (suena casi "si").',
     'つ': 'Una ola de TSUnami a punto de romper. つ = tsu.',
     'く': 'El pico abierto de un CUco cantando "¡cu-cú!". く = ku.',
-    'へ': 'Una colina pequeñita: la subes de un salto y te ríes "¡JE!" (suena "he", con la h suave, casi "je"). へ = he. Como partícula de dirección se lee "e".',
+    'へ': 'Una colina pequeñita. Subes en dos pasos y gritas arriba: "¡HE llegado!". へ = he (la h suena suave, casi "je"). Como partícula de dirección se lee "e".',
     'の': 'Una señal de prohibido dibujada de un solo trazo: "¡NO!". の = no.',
     'め': 'Un ojo con una pestaña que lo cruza. Y en japonés "ojo" se dice め (me). め = me.',
     'ぬ': 'Es め con un NUdo al final: el rizo pequeño de abajo a la derecha. ぬ = nu.',
-    'あ': 'Una cruz atrapada dentro de un remolino: quien está dentro grita "¡AAAH!". あ = a.',
+    'あ': 'Abajo hay un lazo que parece una "a" minúscula escrita a mano, y encima una cruz: cruz + a = あ (a). Su gemela お lleva un puntito en vez de cruz.',
     'お': 'La barriga redonda de la derecha es una gran O, y el puntito es la gota de sorpresa: "¡OH!". お = o.',
     'す': 'Una cuerda colgada de una barra, con un nudo en medio para agarrarte y SUbir. す = su.',
     'む': 'Una vaca de perfil: el lazo es la cabeza, la cola se va a la derecha y el puntito es el cuerno. "¡MUUU!". む = mu.',
@@ -64,8 +64,8 @@ window.KANA_MNEMO = {
     'わ': 'La espalda redonda de un perro que ladra "¡GUAU!" (suena "wa"). わ = wa.',
     'う': 'Una oreja con una rayita encima: oye algo raro y dice "¿UH?". う = u.',
     'ら': 'Una RAna sentada de perfil: el ojo saltón arriba (la rayita) y la barriga redonda abajo. ら = ra.',
-    'ろ': 'Un 3 liso y quieto, como una ROca. ろ = ro.',
-    'る': 'Un 3 que acaba en una RUeda (el rizo de abajo). る = ru.',
+    'ろ': 'Un 3 sin rueda al final: se le ha caído porque está ROto. ろ = ro. (Con rueda es る.)',
+    'る': 'Un 3 que acaba en una RUeda (el rizo de abajo). る = ru. (Sin rueda es ろ.)',
     'た': 'La cruz es una "t" y las dos rayitas de al lado, una "a" a medio escribir: t + a = TA. た = ta.',
     'な': 'Una boya (la cruz) y alguien NAdando al lado: el puntito es su cabeza y el lazo, las olas. な = na.',
     'か': 'Un KArateka dando un golpe (el gancho) con una gota de sudor al lado (la rayita). か = ka.',
@@ -76,10 +76,10 @@ window.KANA_MNEMO = {
     'ん': 'Una "n" escrita a mano con su colita. ん = n. Es la única consonante sola y nunca empieza una palabra.',
     'ひ': 'Una sonrisa de oreja a oreja: "¡JI, JI!" (suena "hi", con la h suave). ひ = hi.',
     'ふ': 'El monte FUji: la cumbre arriba, la montaña en medio y una nubecita a cada lado. ふ = fu (sopla al decirlo).',
-    'み': 'Un 2 con lazo y un 1 que lo cruza: MI número de la suerte, el 21. み = mi.',
-    'え': 'Una persona con boina (el punto) andando a zancadas detrás de ti: "¡EH, espera!". え = e.',
-    'せ': 'La boca abierta de un vampiro con su colmillo: tiene SEd. せ = se.',
-    'ゆ': 'En Japón, la cortina de los baños termales lleva una ゆ enorme: significa agua caliente (湯, "yu"). Imagina un pez en la bañera. ゆ = yu.',
+    'み': 'Parece un 21 escrito deprisa: un 2 con lazo abajo y un 1 que lo cruza. "MIra, ya tengo 21 años". み = mi.',
+    'え': 'Un EMÚ (el pájaro grande que corre) visto de lado: el puntito es su copete, el zigzag son el cuello y las patas, y la cola sale a la derecha. え = e.',
+    'せ': 'La boca abierta de un vampiro con un colmillo largo que baja y se curva: tiene SEd de sangre. せ = se.',
+    'ゆ': 'Un pez gordo saltando del agua: el lazo es su cuerpo y la raya que lo atraviesa es el chorro de agua. Salta gritando "¡YUJU!". ゆ = yu.',
     'を': 'Un surfista cayendo de la ola con la boca abierta: "¡WOOO!". Se lee "o" y solo es partícula: marca lo que comes, compras, ves… (すしを たべる = como sushi).',
   },
   k: {
@@ -183,24 +183,24 @@ window.KANA_DIFF = {
 };
 
 // Hiragana por familias de letras que se parecen (no por el orden del abecedario). Cada lección
-// enseña la diferencia entre ellas. day: plan para aprenderlo en dos días.
+// enseña la diferencia entre ellas.
 window.KANA_LESSONS = [
-  { id: 'h1', day: 1, title: 'Dos rayas', kana: 'いりこに', key: 'Todas son dos trazos casi paralelos: い y り de pie, こ tumbado, に con un palo delante.' },
-  { id: 'h2', day: 1, title: 'El poste', kana: 'けはほ', key: 'Un poste a la izquierda. Se van añadiendo cosas: け (cruz) → は (+ nudo) → ほ (+ tejado).' },
-  { id: 'h3', day: 1, title: 'Rayas con nudo', kana: 'まよも', key: 'ま es ほ sin el poste. よ tiene una sola rayita. も cambia el nudo por un anzuelo.' },
-  { id: 'h4', day: 1, title: 'El espejo', kana: 'さきち', key: 'さ y ち son espejos: mira hacia dónde va la barriga. き es さ con una raya más.' },
-  { id: 'h5', day: 1, title: 'Un solo trazo', kana: 'しつくへ', key: 'Las más fáciles: cada una se escribe sin levantar el dedo.' },
-  { id: 'h6', day: 1, title: 'El remolino', kana: 'のめぬ', key: 'Se construyen una sobre otra: の → め (+ palito que cruza) → ぬ (+ rizo al final).' },
-  { id: 'h7', day: 1, title: 'Lazos y puntitos', kana: 'あおすむ', key: 'Dos parejas: あ/お (¿cruz o puntito?) y す/む (¿la cola baja o se va a la derecha?).' },
-  { id: 'h8', day: 2, title: 'Misma pierna, tres finales', kana: 'れねわ', key: 'La parte izquierda es idéntica. Mira solo cómo acaba: fuera (れ), redonda (わ) o con rizo (ね).' },
-  { id: 'h9', day: 2, title: 'Orejas y treses', kana: 'うらろる', key: 'う y ら llevan rayita arriba; ろ y る son un 3, y る acaba en rueda.' },
-  { id: 'h10', day: 2, title: 'Cruz o gancho a la izquierda', kana: 'たなかや', key: 'た y な empiezan con una cruz; か y や con un gancho. Lo que cambia es lo de la derecha.' },
-  { id: 'h11', day: 2, title: 'Curvas con rayita', kana: 'てとそん', key: 'Curvas sueltas: て de un trazo, と con palito arriba, そ en zigzag y ん como una "n".' },
-  { id: 'h12', day: 2, title: 'Caras y montes', kana: 'ひふみ', key: 'Tres que no se parecen a nada: memoriza su dibujo (sonrisa, monte Fuji, 21).' },
-  { id: 'h13', day: 2, title: 'Las últimas', kana: 'えせゆを', key: 'Con estas ya tienes los 46 básicos. を solo se usa como partícula y se lee "o".' },
-  { id: 'h14', day: 2, title: 'Comillas ゛ y círculo ゜', rule: 'dakuten', kana: 'がぎぐげござじずぜぞだぢづでどばびぶべぼぱぴぷぺぽ', key: 'No hay letras nuevas: unas marquitas cambian el sonido de las que ya sabes.' },
-  { id: 'h15', day: 2, title: 'Combinaciones (きゃ, しゅ…)', rule: 'combo', combos: true, key: 'Una ゃ, ゅ o ょ pequeña se pega a la letra de antes y forman una sola sílaba.' },
-  { id: 'h16', day: 2, title: 'Leer de verdad', rule: 'read', key: 'La っ pequeña, las vocales largas y las tres partículas que se leen distinto. Después de esto, lees cualquier hiragana.' },
+  { id: 'h1', title: 'Dos rayas', kana: 'いりこに', key: 'Todas son dos trazos casi paralelos: い y り de pie, こ tumbado, に con un palo delante.' },
+  { id: 'h2', title: 'El poste', kana: 'けはほ', key: 'Un poste a la izquierda. Se van añadiendo cosas: け (cruz) → は (+ nudo) → ほ (+ tejado).' },
+  { id: 'h3', title: 'Rayas con nudo', kana: 'まよも', key: 'ま es ほ sin el poste. よ tiene una sola rayita. も cambia el nudo por un anzuelo.' },
+  { id: 'h4', title: 'El espejo', kana: 'さきち', key: 'さ y ち son espejos: mira hacia dónde va la barriga. き es さ con una raya más.' },
+  { id: 'h5', title: 'Un solo trazo', kana: 'しつくへ', key: 'Las más fáciles: cada una se escribe sin levantar el dedo.' },
+  { id: 'h6', title: 'El remolino', kana: 'のめぬ', key: 'Se construyen una sobre otra: の → め (+ palito que cruza) → ぬ (+ rizo al final).' },
+  { id: 'h7', title: 'Lazos y puntitos', kana: 'あおすむ', key: 'Dos parejas: あ/お (¿cruz o puntito?) y す/む (¿la cola baja o se va a la derecha?).' },
+  { id: 'h8', title: 'Misma pierna, tres finales', kana: 'れねわ', key: 'La parte izquierda es idéntica. Mira solo cómo acaba: fuera (れ), redonda (わ) o con rizo (ね).' },
+  { id: 'h9', title: 'Orejas y treses', kana: 'うらろる', key: 'う y ら llevan rayita arriba; ろ y る son un 3, y る acaba en rueda.' },
+  { id: 'h10', title: 'Cruz o gancho a la izquierda', kana: 'たなかや', key: 'た y な empiezan con una cruz; か y や con un gancho. Lo que cambia es lo de la derecha.' },
+  { id: 'h11', title: 'Curvas con rayita', kana: 'てとそん', key: 'Curvas sueltas: て de un trazo, と con palito arriba, そ en zigzag y ん como una "n".' },
+  { id: 'h12', title: 'Caras y montes', kana: 'ひふみ', key: 'Tres que no se parecen a nada; cada una es un dibujo: una sonrisa (ji, ji), el monte Fuji y un 21.' },
+  { id: 'h13', title: 'Las últimas', kana: 'えせゆを', key: 'Con estas ya tienes los 46 básicos. を solo se usa como partícula y se lee "o".' },
+  { id: 'h14', title: 'Comillas ゛ y círculo ゜', rule: 'dakuten', kana: 'がぎぐげござじずぜぞだぢづでどばびぶべぼぱぴぷぺぽ', key: 'No hay letras nuevas: unas marquitas cambian el sonido de las que ya sabes.' },
+  { id: 'h15', title: 'Combinaciones (きゃ, しゅ…)', rule: 'combo', combos: true, key: 'Una ゃ, ゅ o ょ pequeña se pega a la letra de antes y forman una sola sílaba.' },
+  { id: 'h16', title: 'Leer de verdad', rule: 'read', key: 'La っ pequeña, las vocales largas y las tres partículas que se leen distinto. Después de esto, lees cualquier hiragana.' },
 ];
 
 // Explicaciones de las lecciones de reglas: [título, texto, ejemplos [kana, romaji, significado]]
@@ -221,12 +221,6 @@ window.KANA_RULES = {
     ['Tres partículas que engañan', 'Como partícula, は se lee "wa", へ se lee "e" y を se lee "o". En las demás palabras se leen normal.', [['こんにちは', 'konnichiwa', 'hola (de día)'], ['わたしは', 'watashi wa', 'yo… (tema)'], ['すしを たべる', 'sushi o taberu', 'como sushi']]],
   ],
 };
-// Plan para aprender hiragana en dos días
-window.KANA_PLAN = {
-  1: 'Día 1: lecciones 1 a 7 (24 letras). Antes de cada lección nueva, repasa los pendientes.',
-  2: 'Día 2: lecciones 8 a 16 (22 letras más, ゛ ゜, combinaciones y reglas). Termina leyendo palabras.',
-};
-
 // Palabras en hiragana para leer desde la primera lección: cada una se desbloquea cuando conoces todas sus letras.
 // [kana, romaji, significado, nota opcional]
 window.HIRAGANA_WORDS = [
