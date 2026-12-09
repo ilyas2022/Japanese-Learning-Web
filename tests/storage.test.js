@@ -30,3 +30,18 @@ test('las frases "solo para entender" nunca piden producir', () => {
   assert.equal(SRS.unlockProduction(id), false);
   assert.equal(SRS.item(id).hasP, false);
 });
+
+test('kanaDraw empieza desactivado por defecto y migra lecciones antiguas', () => {
+  const path = require('path');
+  require(path.join(require('./helpers').ROOT, 'data/kana.js'));
+  const fresh = loadApp();
+  assert.equal(fresh.Store.s.settings.kanaDraw, false);
+  const legacy = {
+    v: 5, settings: {}, srs: {}, log: {},
+    kana: Object.fromEntries([...'あいうえお'].map((c) => ['h:' + c, { c: 1 }])),
+    kanaLess: ['h1', 'h15'],
+  };
+  const loaded = loadApp(legacy);
+  assert.equal(loaded.Store.s.settings.kanaDraw, false);
+  assert.deepEqual(loaded.Store.s.kanaLess.sort(), ['h-a', 'h-combo']);
+});
