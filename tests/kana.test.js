@@ -65,3 +65,66 @@ test('palabras en hiragana: el romaji coincide con el kana (は final = wa)', ()
   const bad = window.HIRAGANA_WORDS.filter(([jp, r]) => norm(toKana(r)) !== norm(jp) && norm(toKana(r.replace(/wa$/, 'ha'))) !== norm(jp)).map(([jp, r]) => `${jp} ≠ ${r}`);
   assert.deepEqual(bad, []);
 });
+
+test('ambas rutas (hiragana y katakana) siguen el orden lógico del gojūon con ejemplo y reglas', () => {
+  const expectedRows = ['a', 'k', 's', 't', 'n', 'h', 'm', 'y', 'r', 'w'];
+  for (const sc of ['h', 'k']) {
+    const ls = window.kanaLessons(sc);
+    const basics = ls.filter((L) => !L.rule);
+    assert.deepEqual(basics.map((L) => L.row), expectedRows, `${sc}: orden gojūon`);
+    const taught = basics.flatMap((L) => [...L.kana]);
+    const want = BASIC.map((c) => (sc === 'k' ? window.toKatakana(c) : c));
+    assert.deepEqual(taught, want, `${sc}: las 46 letras en orden`);
+    for (const ch of taught) {
+      assert.ok(window.KANA_MNEMO[sc][ch], `${sc} truco de ${ch}`);
+      assert.ok(window.KANA_EXAMPLE[sc][ch] && window.KANA_EXAMPLE[sc][ch].length === 3, `${sc} ejemplo de ${ch}`);
+    }
+    for (const L of ls.filter((x) => x.rule)) {
+      assert.ok(window.kanaRules(sc, L.rule).length >= 2, `${sc} reglas de ${L.rule}`);
+    }
+  }
+});
+
+test('contrastes por pareja: solo compara con letras ya conocidas y explica confusiones concretas', () => {
+  // Sin conocer お todavía, あ no menciona a お
+  assert.equal(window.kanaDiffFor('h', 'あ', new Set(['あ', 'い'])), '');
+  // En cuanto conoces お, sí aparece la diferencia
+  assert.ok(window.kanaDiffFor('h', 'あ', new Set(['あ', 'お'])).includes('お'));
+  // Contraste directo en cualquier orden de argumentos (hiragana y katakana)
+  assert.ok(window.kanaPairDiff('h', 'め', 'ぬ').includes('rizo'));
+  assert.equal(window.kanaPairDiff('h', 'ぬ', 'め'), window.kanaPairDiff('h', 'め', 'ぬ'));
+  assert.ok(window.kanaPairDiff('k', 'シ', 'ツ').includes('ARRIBA'));
+  assert.ok(window.kanaPairDiff('k', 'ン', 'ソ').includes('ABAJO'));
+});
+
+test('migración de lecciones antiguas (h1..h16) a filas lógicas (h-a..h-read)', () => {
+  // h1 era いりこに: no debe dar por hecha la fila あいうえお si faltan あうえお
+  const onlyOldH1 = { 'h:い': { c: 2 }, 'h:り': { c: 2 }, 'h:こ': { c: 2 }, 'h:に': { c: 2 } };
+  assert.deepEqual(window.migrateKanaLessons(['h1'], onlyOldH1), []);
+  // Si ya practicó las 5 vocales y completó reglas antiguas, se conservan
+  const vowels = Object.fromEntries([...'あいうえお'].map((c) => ['h:' + c, { c: 1 }]));
+  const mig = window.migrateKanaLessons(['h1', 'h14', 'h16'], vowels);
+  assert.deepEqual(mig.sort(), ['h-a', 'h-dakuten', 'h-read']);
+});
+
+test('stepKanaFSRS: un kana nuevo siempre vuelve mañana y no se infla al repetirlo el mismo día', () => {
+  require(path.join(ROOT, 'js/fsrs.js'));
+  const t = 100;
+  // Día 0, primer acierto: vuelve mañana (due = t + 1)
+  const f1 = window.stepKanaFSRS(null, true, false, t, 0.9, globalThis.FSRS);
+  assert.equal(f1.due, t + 1);
+  // Día 0, 2º y 3º acierto el mismo día: NO empuja due ni infla estabilidad
+  const f2 = window.stepKanaFSRS(f1, true, false, t, 0.9, globalThis.FSRS);
+  const f3 = window.stepKanaFSRS(f2, true, false, t, 0.9, globalThis.FSRS);
+  assert.equal(f2.due, t + 1);
+  assert.equal(f3.s, f1.s);
+  // Fallar lo deja pendiente hoy; acertar después lo pasa a mañana
+  const fFail = window.stepKanaFSRS(f1, false, false, t, 0.9, globalThis.FSRS);
+  assert.equal(fFail.due, t);
+  const fRecover = window.stepKanaFSRS(fFail, true, false, t, 0.9, globalThis.FSRS);
+  assert.equal(fRecover.due, t + 1);
+  // Al día siguiente (t + 1), acertarlo sí aumenta la estabilidad y el intervalo (> 1 día)
+  const fNextDay = window.stepKanaFSRS(f1, true, false, t + 1, 0.9, globalThis.FSRS);
+  assert.ok(fNextDay.s > f1.s, 'estabilidad crece tras dormir');
+  assert.ok(fNextDay.due > t + 2, 'intervalo crece tras recordar al día siguiente');
+});

@@ -6,7 +6,7 @@
 
   const defaults = () => ({
     v: VERSION,
-    settings: { romaji: true, perDay: 5, rate: 0.85, theme: 'auto', fun: true, adult: true, reviewMode: 'mix', retention: 0.9 },
+    settings: { romaji: true, perDay: 5, rate: 0.85, theme: 'auto', fun: true, adult: true, reviewMode: 'mix', retention: 0.9, kanaDraw: false },
     srs: {},          // id -> { added, r: estado FSRS (reconocer), p: estado FSRS | null (producir) }
     daily: null,      // { day, ids:[], step:'review'|'learn'|'quiz'|'done' }
     streak: { count: 0, last: null, best: 0 },
@@ -61,6 +61,11 @@
     }
     st.settings = st.settings || {};
     if (!REVIEW_MODES.includes(st.settings.reviewMode)) { st.settings.reviewMode = 'mix'; changed = true; }
+    if (typeof st.settings.kanaDraw !== 'boolean') { st.settings.kanaDraw = false; changed = true; }
+    if (root.migrateKanaLessons && Array.isArray(st.kanaLess) && st.kanaLess.some((id) => /^h\d+$/.test(id))) {
+      st.kanaLess = root.migrateKanaLessons(st.kanaLess, st.kana);
+      changed = true;
+    }
     return prune(st) || changed;
   }
   function prune(st) {
